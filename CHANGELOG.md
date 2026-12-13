@@ -1,5 +1,81 @@
 # Changelog
 
+## [0.4.2] - 2026-12-13
+
+### Fixed
+
+- fix(deps): update rust crate notify to v9
+- fix(deps): update rust crate russh-sftp to v4
+- fix(deps): update rust crate russh to 0.66.0
+- fix(deps): update dependency codemirror-lang-hcl to ^0.3.0
+- fix(deps): keep npm Tauri packages on 2.12 to match the Rust crate
+- fix(panels): watch and record the folder just opened
+
+### Changed
+
+- Update CHANGELOG.md for v0.4.1
+
+### Other
+
+- chore(deps): update rust crate url to v2.5.9
+- chore(deps): update rust crate russh to v0.65.3
+- chore(deps): update rust crate russh to v0.65.4
+- chore(deps): update rust crate apple-native-keyring-store to v1.0.3
+- chore(deps): lock file maintenance
+- chore(deps): update rust crate anyhow to v1.0.105
+- chore(deps): update dependency @sveltejs/vite-plugin-svelte to v7.3.2
+- chore(deps): update aws-sdk-rust monorepo to v1.147.0
+- chore(deps): update dependency chart.js to v4.6.2
+- chore(deps): update dependency typescript-eslint to v8.74.0
+- chore(deps): update dependency @types/node to v26.6.7
+- chore(deps): update rust crate aws-smithy-runtime-api to v1.22.1
+- test(sftp): adapt mock server to russh-sftp 4 SftpHandle
+- chore(deps): drop the AWS SDK's unused legacy rustls 0.21 stack
+- chore(deps): update dependency @types/node to v26.6.10
+- chore(deps): update aws-sdk-rust monorepo to v1.13.4
+- chore(deps): update dependency @sveltejs/kit to v3.4.1
+- chore(deps): update dependency svelte to v5.59.2
+- chore(deps): update rust crate sha2 to v0.11.2
+- chore(deps): update dependency @types/node to v26.6.11
+- chore(deps): update dependency vite to v8.4.0
+- chore(deps): update rust crate rmcp to v3.12.0
+- chore(deps): update dependency eslint to v10.16.0
+- chore(deps): update dependency @codemirror/lang-markdown to v6.5.3
+- chore(deps): update aws-sdk-rust monorepo to v1.163.0
+- chore(deps): lock file maintenance
+- chore(deps): update rust crate dbus-secret-service-keyring-store to v1.1.0
+- chore(deps): update dependency globals to v17.15.0
+- chore(deps): update dependency vite to v8.4.1
+- chore(deps): update rust crate rmcp to v3.12.1
+- chore(deps): update dependency svelte to v5.60.2
+- chore(deps): update dependency @sveltejs/vite-plugin-svelte to v7.3.3
+- chore(deps): update dependency @sveltejs/kit to v3.5.0
+- chore(deps): update rust crate russh to v0.66.1
+- chore(deps): update dependency chart.js to v4.6.3
+- chore(deps): update rust crate serde_json to v1.0.156
+- chore(deps): lock file maintenance
+- chore(deps): update rust crate serde_json to v1.0.157
+- chore(deps): update dependency @sveltejs/kit to v3.5.2
+- chore(deps): update dependency typescript-eslint to v8.75.0
+- chore(deps): update aws-sdk-rust monorepo to v1.14.0
+- chore(deps): update dependency vite to v8.4.2
+- chore(deps): update rust crate serde to v1.0.230
+- chore(deps): update rust crate rand to v0.10.5
+- chore(deps): update rust crate rmcp to v3.13.0
+- chore(deps): update aws-sdk-rust monorepo to v1.150.0
+- chore(deps): update dependency @types/node to v26.6.12
+- chore(deps): update dependency @codemirror/lang-java to v6.0.3
+- chore(deps): update aws-sdk-rust monorepo to v1.6.1
+- chore(deps): update rust crate tokio to v1.54.2
+- chore(deps): update dependency svelte-check to v4.8.0
+- chore(deps): update rust crate chrono to v0.4.46
+- chore(deps): update dependency eslint to v10.17.0
+- chore(deps): update dependency solid-js to v1.9.21
+- chore(deps): update dependency svelte to v5.61.0
+- chore(deps): update rust crate trash to v5.4.2
+- chore(deps): update tauri monorepo
+- chore(deps): refresh Cargo.lock before release
+
 ## [0.4.1] - 2026-11-20
 
 ### Added
