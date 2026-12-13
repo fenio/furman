@@ -11,7 +11,7 @@ const deferred = () => { let resolve; const promise = new Promise(done => { reso
 const row = name => ({ path: `s3://bucket/${name}`, name, is_dir: false, size: 1, modified: 0 });
 let fixtureId = 0;
 
-async function panelFixture(fetch) {
+async function panelFixture(fetch, tauri) {
   const key = `panelCacheFixture${fixtureId++}`;
   const fixture = { cache: new NavigationCache(), fetch, onStored: () => {} };
   globalThis[key] = fixture;
@@ -21,7 +21,7 @@ async function panelFixture(fetch) {
     '#lib/utils/error-report.js': new URL('../src/lib/utils/error-report.ts', import.meta.url).href,
     '#lib/utils/sort.js': new URL('../src/lib/utils/sort.ts', import.meta.url).href,
     '#lib/utils/progressive-listing.js': new URL('../src/lib/utils/progressive-listing.ts', import.meta.url).href,
-    '#lib/services/tauri.js': noops('listDirectory listDirectoryStreamed listArchive watchDirectory unwatchDirectory getGitRepoInfo getDirectorySize cleanupTempPath'),
+    '#lib/services/tauri.js': tauri ?? noops('listDirectory listDirectoryStreamed listArchive watchDirectory unwatchDirectory getGitRepoInfo getDirectorySize cleanupTempPath'),
     '#lib/services/sftp.js': noops('sftpConnect sftpDisconnect sftpListObjects'),
     '#lib/services/mount.js': data('export const mountNetworkShare=async()=>{};'),
     '#lib/services/s3.js': data(`export const s3Connect=async()=>{};export const s3Disconnect=async()=>{};export const s3IsObjectEncrypted=async()=>{};export const s3ListObjectsPage=(...args)=>globalThis[${JSON.stringify(key)}].fetch(...args);`),
@@ -107,4 +107,27 @@ test('actual panel does not reuse another connection or cache failed prefixes', 
     assert.equal(failed.panel.s3ListingProgress.status, 'error');
     assert.ok(failed.panel.s3ListingProgress.error.includes('provider failure'));
   } finally { failed.cleanup(); }
+});
+
+test('local navigation watches and records the folder just opened, not the previous one', async () => {
+  const watched = [];
+  globalThis.__localListing = (command, args) => {
+    if (command === 'watch_directory') watched.push(args.path);
+    // Like the Rust command: reply at once, deliver the listing later.
+    if (command === 'list_directory_streamed') setTimeout(() => args.channel.onmessage({ type: 'Done', path: args.path, free_space: 0 }), 5);
+  };
+  const core = data('export const invoke=async(...args)=>globalThis.__localListing(...args);export class Channel{}');
+  const tauri = data(stripTypeScriptTypes(readFileSync(new URL('../src/lib/services/tauri.ts', import.meta.url), 'utf8')).replace(/(['"])@tauri-apps\/api\/core\1/, JSON.stringify(core)));
+  const { panel, cleanup } = await panelFixture(async () => {}, tauri);
+  try {
+    panel.backend = 'local';
+    for (const path of ['/home', '/home/Public', '/home/Public/sub']) await panel.loadDirectory(path);
+    await new Promise(setImmediate);
+    assert.deepEqual(watched, ['/home', '/home/Public', '/home/Public/sub']);
+    assert.deepEqual([...panel.history], ['/home', '/home/Public', '/home/Public/sub']);
+    globalThis.__localListing = () => { throw new Error('not found'); };
+    await panel.loadDirectory('/missing');
+    assert.match(panel.error, /not found/);
+    assert.equal(panel.loading, false);
+  } finally { cleanup(); delete globalThis.__localListing; }
 });

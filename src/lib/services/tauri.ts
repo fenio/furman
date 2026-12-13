@@ -39,9 +39,18 @@ export async function listDirectoryStreamed(
   showHidden: boolean,
   onEvent: (e: DirListEvent) => void
 ): Promise<void> {
-  const channel = new Channel<DirListEvent>();
-  channel.onmessage = onEvent;
-  await invoke('list_directory_streamed', { path, showHidden, channel });
+  // The command replies before its listing thread finishes, so wait for Done instead.
+  await new Promise<void>((resolve, reject) => {
+    const channel = new Channel<DirListEvent>();
+    channel.onmessage = (event) => {
+      try {
+        onEvent(event);
+      } finally {
+        if (event.type === 'Done') resolve();
+      }
+    };
+    invoke('list_directory_streamed', { path, showHidden, channel }).catch(reject);
+  });
 }
 
 export async function createDirectory(path: string): Promise<void> {
