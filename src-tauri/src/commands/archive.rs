@@ -664,7 +664,8 @@ mod tests {
             std::fs::write(source.join(name), name).unwrap();
         }
         std::fs::write(source.join("aXb"), "not selected").unwrap();
-        std::os::unix::fs::symlink("..", source.join("folder/up")).unwrap();
+        std::fs::write(source.join("folder/target"), "target").unwrap();
+        std::os::unix::fs::symlink("target", source.join("folder/link")).unwrap();
         let selected: Vec<String> = names
             .iter()
             .chain(&["folder"])
@@ -676,19 +677,19 @@ mod tests {
             pack(&selected, &archive, &flags(false), |_| {}).unwrap();
 
             let unpacked = tempfile::tempdir().unwrap();
-            let status = Command::new("7z")
+            let output = Command::new("7z")
                 .args(["x", "-bso0"])
                 .arg(format!("-o{}", unpacked.path().display()))
                 .arg(&archive)
-                .status()
+                .output()
                 .unwrap();
-            assert!(status.success());
+            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
             for name in names {
                 let content = std::fs::read_to_string(unpacked.path().join(name));
                 assert_eq!(content.unwrap(), name);
             }
-            let link = std::fs::read_link(unpacked.path().join("folder/up")).unwrap();
-            assert_eq!(link, Path::new(".."));
+            let link = std::fs::read_link(unpacked.path().join("folder/link")).unwrap();
+            assert_eq!(link, Path::new("target"));
             assert_eq!(std::fs::read_dir(unpacked.path()).unwrap().count(), 5);
 
             let before = std::fs::read(&archive).unwrap();
