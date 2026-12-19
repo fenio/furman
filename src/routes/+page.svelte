@@ -46,6 +46,7 @@
   import { s3BookmarksState } from '#lib/state/s3bookmarks.svelte.js';
   import { sftpBookmarksState } from '#lib/state/sftpbookmarks.svelte.js';
   import type { SyncEntry } from '#lib/types/index.js';
+  import { folderCommands } from '#lib/actions/navigation.js';
   import { closeViewer, closeEditor } from '#lib/actions/viewers.js';
 
   let _bottomResizing = $state(false);
@@ -454,6 +455,7 @@
   {#if appState.modal === 'command-palette'}
     <CommandPalette
       commands={commandRegistry}
+      folders={folderCommands()}
       onClose={() => appState.closeModal()}
     />
   {/if}

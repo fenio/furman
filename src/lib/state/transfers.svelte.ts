@@ -131,6 +131,7 @@ class TransfersState {
    * Returns the original paths that are taken now; nothing moves if there are any.
    */
   async undoMove(op: Operation): Promise<string[]> {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- A local lookup, never rendered.
     const byParent = new Map<string, string[]>();
     for (const source of op.sourcePaths ?? []) {
       const path = source.replace(/\/+$/, '');

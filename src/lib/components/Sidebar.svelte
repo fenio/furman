@@ -5,13 +5,9 @@
   import { workspacesState } from '#lib/state/workspaces.svelte.js';
   import { s3BookmarksState } from '#lib/state/s3bookmarks.svelte.js';
   import { sftpBookmarksState } from '#lib/state/sftpbookmarks.svelte.js';
-  import { connectionsState } from '#lib/state/connections.svelte.js';
-  import { keychainGet } from '#lib/services/keychain.js';
-  import { resolveCapabilities } from '#lib/data/s3-providers.js';
-  import { statusState } from '#lib/state/status.svelte.js';
   import { error } from '#lib/services/log.js';
+  import { navigateBookmark, navigateLocal, navigateSftpBookmark } from '#lib/actions/navigation.js';
   import { ejectVolume } from '#lib/services/tauri.js';
-  import type { S3ConnectionInfo } from '#lib/types/index.js';
 
   // Compute base offsets for each section so we can derive flat indices in the template
   const favCount = $derived(sidebarState.favorites.length);
@@ -82,16 +78,6 @@
       sidebarState.loadVolumes();
     }
   });
-
-  function navigateFavorite(path: string) {
-    sidebarState.blur();
-    panels.active.loadDirectory(path);
-  }
-
-  function navigateVolume(mountPoint: string) {
-    sidebarState.blur();
-    panels.active.loadDirectory(mountPoint);
-  }
 
   async function ejectVolumeAction(mountPoint: string) {
     try {
@@ -198,117 +184,6 @@
     });
   }
 
-  async function navigateBookmark(bm: { id: string; name: string; profileId: string; path: string }) {
-    sidebarState.blur();
-    const profile = connectionsState.s3Profiles.find((p) => p.id === bm.profileId);
-    if (!profile) {
-      statusState.setMessage('S3 profile not found — save the connection as a profile first');
-      return;
-    }
-
-    const panel = panels.active;
-
-    // Extract bucket from bookmark path (s3://bucket/...)
-    const bmBucket = bm.path.replace(/^s3:\/\//, '').split('/')[0];
-
-    // If already connected to the same bucket, just navigate
-    if (panel.backend === 's3' && panel.s3Connection && panel.s3Connection.bucket === bmBucket) {
-      await panel.loadDirectory(bm.path);
-      return;
-    }
-
-    // Connect using the profile
-    let secretKey: string | undefined;
-    let accessKey: string | undefined = profile.accessKeyId;
-    const isAnonymous = profile.credentialType === 'anonymous';
-    if (!isAnonymous && profile.credentialType === 'keychain' && profile.accessKeyId) {
-      try {
-        const secret = await keychainGet(profile.id);
-        if (secret) secretKey = secret;
-      } catch (err: unknown) {
-        error(String(err));
-        appState.showAlert('Failed to retrieve credentials from keychain');
-        return;
-      }
-    }
-
-    const connectionId = `s3-${Date.now()}`;
-    const caps = resolveCapabilities({ provider: profile.provider, customCapabilities: profile.customCapabilities });
-    const info: S3ConnectionInfo = { bucket: profile.bucket, region: profile.region, connectionId, provider: profile.provider, capabilities: caps, profileId: profile.id };
-    if (profile.endpoint) info.endpoint = profile.endpoint;
-    if (profile.profile) info.profile = profile.profile;
-
-    try {
-      await panel.connectS3(
-        info,
-        profile.endpoint,
-        isAnonymous ? undefined : profile.profile,
-        isAnonymous ? undefined : accessKey,
-        isAnonymous ? undefined : secretKey,
-        isAnonymous ? undefined : profile.roleArn,
-        isAnonymous ? undefined : profile.externalId,
-        isAnonymous ? undefined : profile.sessionName,
-        isAnonymous ? undefined : profile.sessionDurationSecs,
-        isAnonymous ? undefined : profile.useTransferAcceleration,
-        isAnonymous || undefined,
-      );
-      // connectS3 loads the bucket root; now navigate to the bookmarked path
-      if (bm.path !== `s3://${profile.bucket}/`) {
-        await panel.loadDirectory(bm.path);
-      }
-    } catch (err: unknown) {
-      error(String(err));
-      appState.showAlert('Failed to connect: ' + String(err));
-    }
-  }
-
-  async function navigateSftpBookmark(bm: { id: string; name: string; profileId: string; path: string }) {
-    sidebarState.blur();
-    const profile = connectionsState.sftpProfiles.find((p) => p.id === bm.profileId);
-    if (!profile) {
-      statusState.setMessage('SFTP profile not found — save the connection as a profile first');
-      return;
-    }
-
-    const panel = panels.active;
-
-    // If already connected to the same SFTP host, just navigate
-    if (panel.backend === 'sftp' && panel.sftpConnection &&
-        panel.sftpConnection.host === profile.host &&
-        panel.sftpConnection.port === profile.port) {
-      await panel.loadDirectory(bm.path);
-      return;
-    }
-
-    // Connect using the profile
-    let password: string | undefined;
-    if (profile.authMethod === 'password') {
-      try {
-        const secret = await keychainGet(profile.id);
-        if (secret) password = secret;
-      } catch (err: unknown) {
-        error(String(err));
-        appState.showAlert('Failed to retrieve credentials from keychain');
-        return;
-      }
-    }
-
-    try {
-      const connectionId = `sftp-${Date.now()}`;
-      await panel.connectSftp(
-        { connectionId, host: profile.host, port: profile.port, username: profile.username, sshConfig: profile.authMethod === 'config' },
-        password,
-        profile.keyPath,
-      );
-      if (bm.path !== `sftp://${profile.host}:${profile.port}/`) {
-        await panel.loadDirectory(bm.path);
-      }
-    } catch (err: unknown) {
-      error(String(err));
-      appState.showAlert('Failed to connect: ' + String(err));
-    }
-  }
-
   function isFocused(idx: number): boolean {
     return sidebarState.focused && sidebarState.focusIndex === idx;
   }
@@ -321,7 +196,7 @@
       <div class="section-header">FAVORITES</div>
       {#each sidebarState.favorites as fav, i (fav.path)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div class="sidebar-item" class:focused={isFocused(i)} onclick={() => navigateFavorite(fav.path)} role="button" tabindex="-1">
+        <div class="sidebar-item" class:focused={isFocused(i)} onclick={() => navigateLocal(fav.path)} role="button" tabindex="-1">
           <span class="item-name">{fav.name}</span>
           <button
             class="rename-btn"
@@ -404,7 +279,7 @@
       {:else}
         {#each sidebarState.volumes as vol, i (vol.mount_point)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
-          <div class="sidebar-item" class:focused={isFocused(volBase + i)} onclick={() => navigateVolume(vol.mount_point)} role="button" tabindex="-1">
+          <div class="sidebar-item" class:focused={isFocused(volBase + i)} onclick={() => navigateLocal(vol.mount_point)} role="button" tabindex="-1">
             <span class="item-name">{vol.name || vol.mount_point}</span>
             <span class="item-detail">{formatSize(vol.free_space)} free</span>
             {#if vol.ejectable}
