@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 /// List mounted volumes visible to the application.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_volumes() -> Result<Vec<VolumeInfo>, FmError> {
     list_volumes_impl()
 }
@@ -63,7 +63,7 @@ fn encode_userinfo(s: &str) -> String {
 
 /// Eject (macOS) or unmount (Linux) the volume at the given mount point.
 /// Only call for volumes the backend marked as `ejectable`.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn eject_volume(mount_point: String) -> Result<(), FmError> {
     eject_volume_impl(&mount_point)
 }

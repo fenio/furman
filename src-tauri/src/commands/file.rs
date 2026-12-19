@@ -14,7 +14,7 @@ pub struct FileOpState(pub Mutex<HashMap<String, Arc<OpFlags>>>);
 
 /// Copy one or more files/directories to `destination` with progress reporting.
 /// Returns None on success, Some(checkpoint) on pause.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn copy_files(
     id: String,
     sources: Vec<String>,
@@ -56,7 +56,7 @@ pub fn copy_files(
 /// Attempts a fast `rename` first; falls back to copy + delete if the rename
 /// fails (e.g. cross-device move).
 /// Returns None on success, Some(checkpoint) on pause.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn move_files(
     id: String,
     sources: Vec<String>,
@@ -97,7 +97,7 @@ pub fn move_files(
 ///
 /// When `use_trash` is true the `trash` crate is used to move items to the
 /// system trash instead of permanently deleting them.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_files(paths: Vec<String>, use_trash: bool) -> Result<(), FmError> {
     for p in &paths {
         let path = PathBuf::from(p);
@@ -120,7 +120,7 @@ pub fn delete_files(paths: Vec<String>, use_trash: bool) -> Result<(), FmError> 
 ///
 /// On macOS, uses NSFileManager.trashItemAtURL to get the resulting trash URL.
 /// On Linux, uses the trash crate.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_files_undoable(paths: Vec<String>) -> Result<Vec<TrashInfo>, FmError> {
     let mut results = Vec::new();
 
@@ -181,7 +181,7 @@ fn trash_item_platform(path: &std::path::Path) -> Result<String, FmError> {
 ///
 /// On macOS, this simply renames the trash path back to the original path.
 /// The caller is responsible for ensuring the original parent directory exists.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn restore_from_trash(items: Vec<TrashInfo>) -> Result<(), FmError> {
     // Renaming would silently replace a file created since the delete.
     for item in &items {

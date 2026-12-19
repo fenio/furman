@@ -19,7 +19,7 @@ struct RawEntry {
 ///
 /// Uses the `7z` CLI tool to list archive contents.
 /// Supports ZIP, 7Z, RAR, TAR, GZ, and any other format 7z supports.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_archive(archive_path: String, internal_path: String) -> Result<DirListing, FmError> {
     let fs_path = Path::new(&archive_path);
     if !fs_path.exists() {
@@ -317,7 +317,7 @@ fn build_listing(
 /// Extract a single file from an archive to a temporary directory and return
 /// the path to the extracted file.  Used by the frontend viewer/editor to
 /// open files inside archives without a full extraction workflow.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn extract_archive_to_temp(
     archive_path: String,
     internal_path: String,
@@ -397,7 +397,7 @@ pub fn extract_archive_to_temp(
 /// `archive_path` — filesystem path to the archive.
 /// `internal_paths` — list of paths inside the archive (the part after `#` in `archive://...#path`).
 /// `destination` — filesystem directory to extract into.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn extract_archive(
     id: String,
     archive_path: String,
