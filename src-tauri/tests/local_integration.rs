@@ -1073,3 +1073,160 @@ fn move_resume_skips_already_renamed_source() {
     ctx.assert_file_content("dst/second.txt", b"second");
     ctx.assert_not_exists("second.txt");
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Symlinks and unsafe destinations
+// ═══════════════════════════════════════════════════════════════════════════════
+
+fn copy(sources: &[String], dst: &str) -> Result<(), FmError> {
+    let flags = OpFlags {
+        cancel: AtomicBool::new(false),
+        pause: AtomicBool::new(false),
+    };
+    local::copy_files_core("op1", sources, dst, &flags, &noop_progress()).map(|_| ())
+}
+
+#[test]
+fn copy_keeps_symlinks_as_links() {
+    let ctx = LocalTestContext::new();
+    ctx.put_file("dir/real/file.txt", b"data");
+    ctx.symlink("real", "dir/folder_link");
+    ctx.symlink("missing", "dir/broken_link");
+    ctx.symlink("..", "dir/real/parent_link");
+    let dst = ctx.create_dest();
+
+    assert_eq!(local::count_files(&ctx.root.path().join("dir")), 4);
+    copy(&[ctx.abs("dir")], &dst).unwrap();
+    // A second copy replaces the links.
+    copy(&[ctx.abs("dir")], &dst).unwrap();
+
+    let copied = ctx.root.path().join("dst/dir");
+    let link = |name: &str| std::fs::read_link(copied.join(name)).unwrap();
+    assert_eq!(link("folder_link").to_str(), Some("real"));
+    assert_eq!(link("broken_link").to_str(), Some("missing"));
+    assert_eq!(link("real/parent_link").to_str(), Some(".."));
+    ctx.assert_file_content("dst/dir/real/file.txt", b"data");
+    assert_eq!(std::fs::read_dir(&copied).unwrap().count(), 3);
+}
+
+#[test]
+fn copy_never_overwrites_a_file_with_itself_through_a_link() {
+    let ctx = LocalTestContext::new();
+    let dst = ctx.create_dest();
+    // The destination is a link to the source.
+    ctx.put_file("a.txt", b"precious");
+    ctx.symlink(&ctx.abs("a.txt"), "dst/a.txt");
+    assert!(copy(&[ctx.abs("a.txt")], &dst).is_err());
+    ctx.assert_file_content("a.txt", b"precious");
+
+    // The source is a link to the destination.
+    ctx.put_file("dst/b.txt", b"precious");
+    ctx.symlink(&ctx.abs("dst/b.txt"), "b.txt");
+    assert!(copy(&[ctx.abs("b.txt")], &dst).is_err());
+    ctx.assert_file_content("dst/b.txt", b"precious");
+}
+
+#[test]
+fn folder_cannot_be_copied_or_moved_into_itself() {
+    let ctx = LocalTestContext::new();
+    ctx.put_file("dir/inner/file.txt", b"data");
+    let inner = ctx.abs("dir/inner");
+
+    assert!(copy(&[ctx.abs("dir")], &inner).is_err());
+    let flags = OpFlags {
+        cancel: AtomicBool::new(false),
+        pause: AtomicBool::new(false),
+    };
+    assert!(
+        local::move_files_core("op1", &[ctx.abs("dir")], &inner, &flags, &noop_progress()).is_err()
+    );
+    ctx.assert_file_content("dir/inner/file.txt", b"data");
+    ctx.assert_not_exists("dir/inner/dir");
+}
+
+#[test]
+fn conflict_check_sees_broken_links() {
+    let ctx = LocalTestContext::new();
+    ctx.put_file("a.txt", b"data");
+    let dst = ctx.create_dest();
+    ctx.symlink("missing", "dst/a.txt");
+    assert_eq!(local::check_conflicts(vec![ctx.abs("a.txt")], dst).len(), 1);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn trashing_a_link_leaves_its_target_alone() {
+    let ctx = LocalTestContext::new();
+    ctx.put_file("target.txt", b"precious");
+    ctx.symlink(&ctx.abs("target.txt"), "furman-test-link");
+    ctx.symlink("missing", "furman-test-broken-link");
+
+    let trashed = local::delete_files_undoable(vec![
+        ctx.abs("furman-test-link"),
+        ctx.abs("furman-test-broken-link"),
+    ]);
+    // Undo both, which also keeps the test out of the user's Trash.
+    let trashed = trashed.unwrap();
+    let gone = std::fs::symlink_metadata(ctx.root.path().join("furman-test-link")).is_err();
+    local::restore_from_trash(trashed).unwrap();
+
+    assert!(gone);
+    ctx.assert_file_content("target.txt", b"precious");
+    for name in ["furman-test-link", "furman-test-broken-link"] {
+        assert!(std::fs::read_link(ctx.root.path().join(name)).is_ok());
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Browsing untrusted repositories
+// ═══════════════════════════════════════════════════════════════════════════════
+
+#[test]
+fn browsing_a_repository_never_runs_its_commands() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let ctx = LocalTestContext::new();
+    let repo = ctx.root.path().join("repo");
+    let marker = ctx.root.path().join("ran");
+    let hook = ctx.root.path().join("hook.sh");
+    ctx.put_file(
+        "hook.sh",
+        format!("#!/bin/sh\ntouch '{}'\ncat\n", marker.display()).as_bytes(),
+    );
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    ctx.put_file("repo/file.txt", b"original");
+    ctx.put_file("repo/.gitattributes", b"* filter=evil=x\n");
+    ctx.put_file("repo/hooks/post-index-change", b"");
+    std::fs::copy(&hook, repo.join("hooks/post-index-change")).unwrap();
+
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .current_dir(&repo)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    };
+    let hook = hook.to_str().unwrap();
+    git(&["init", "-q"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "first"]);
+    git(&["config", "core.fsmonitor", hook]);
+    git(&["config", "core.hooksPath", repo.join("hooks").to_str().unwrap()]);
+    git(&["config", "filter.evil=x.clean", hook]);
+    git(&["config", "filter.evil=x.required", "true"]);
+    let _ = std::fs::remove_file(&marker);
+    // Same size, so status has to hash it, which runs the clean filter.
+    ctx.put_file("repo/file.txt", b"modified");
+
+    let listing = local::list_directory(repo.to_string_lossy().into_owned(), true).unwrap();
+    let info = local::git_repo_info(repo.to_string_lossy().into_owned())
+        .unwrap()
+        .unwrap();
+
+    assert!(!marker.exists(), "browsing ran a command from the repository");
+    assert!(info.dirty);
+    let file = listing.entries.iter().find(|e| e.name == "file.txt").unwrap();
+    assert_eq!(file.git_status.as_deref(), Some("M"));
+}

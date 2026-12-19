@@ -1,6 +1,65 @@
 use crate::models::FmError;
 use serde::Serialize;
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
 use std::process::Command;
+
+/// Git for repositories the user merely opened. Their own config can name
+/// programs for git to run, so hooks, fsmonitor and every transport are off.
+pub(super) fn browsing_git() -> Command {
+    let mut cmd = Command::new("git");
+    cmd.args(["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"])
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_ALLOW_PROTOCOL", "");
+    cmd
+}
+
+/// `git status --porcelain=v1` without running the repository's filter drivers.
+/// Drivers from the user's own global config (such as git-lfs) keep working.
+pub(super) fn browsing_git_status(dir: &Path, extra: &[&str]) -> Option<Vec<u8>> {
+    let config = browsing_git()
+        .arg("-C")
+        .arg(dir)
+        .args(["config", "--includes", "--show-scope", "--name-only", "-z"])
+        .args(["--get-regexp", r"^filter\..*\.(clean|smudge|process)$"])
+        .output()
+        .ok()?;
+    // Exit code 1 means no filter is configured.
+    if !config.status.success() && config.status.code() != Some(1) {
+        return None;
+    }
+
+    let mut cmd = browsing_git();
+    let mut count = 0;
+    let fields: Vec<&[u8]> = config.stdout.split(|b| *b == 0).collect();
+    for pair in fields.chunks_exact(2) {
+        let (scope, key) = (pair[0], pair[1]);
+        if scope == b"global" || scope == b"system" {
+            continue;
+        }
+        let driver = &key[..key.iter().rposition(|b| *b == b'.')?];
+        for (name, value) in [("clean", ""), ("smudge", ""), ("process", ""), ("required", "false")]
+        {
+            // Passed through the environment because `-c` splits names at "=".
+            let key = [driver, b".", name.as_bytes()].concat();
+            cmd.env(format!("GIT_CONFIG_KEY_{count}"), OsStr::from_bytes(&key))
+                .env(format!("GIT_CONFIG_VALUE_{count}"), value);
+            count += 1;
+        }
+    }
+
+    // A submodule has its own config, so don't look for changes inside one.
+    let out = cmd
+        .env("GIT_CONFIG_COUNT", count.to_string())
+        .arg("-C")
+        .arg(dir)
+        .args(["status", "--porcelain=v1", "-unormal", "--ignore-submodules=dirty"])
+        .args(extra)
+        .output()
+        .ok()?;
+    out.status.success().then_some(out.stdout)
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct GitRepoInfo {
@@ -13,7 +72,7 @@ pub struct GitRepoInfo {
 #[tauri::command]
 pub fn git_repo_info(path: String) -> Result<Option<GitRepoInfo>, FmError> {
     // Check if inside a git work tree
-    let check = Command::new("git")
+    let check = browsing_git()
         .args(["-C", &path, "rev-parse", "--is-inside-work-tree"])
         .output();
     match check {
@@ -22,7 +81,7 @@ pub fn git_repo_info(path: String) -> Result<Option<GitRepoInfo>, FmError> {
     }
 
     // Branch name
-    let branch_out = Command::new("git")
+    let branch_out = browsing_git()
         .args(["-C", &path, "branch", "--show-current"])
         .output()
         .map_err(|e| FmError::Other(e.to_string()))?;
@@ -31,7 +90,7 @@ pub fn git_repo_info(path: String) -> Result<Option<GitRepoInfo>, FmError> {
         .to_string();
     let branch = if branch.is_empty() {
         // Detached HEAD — show short SHA
-        let head_out = Command::new("git")
+        let head_out = browsing_git()
             .args(["-C", &path, "rev-parse", "--short", "HEAD"])
             .output()
             .map_err(|e| FmError::Other(e.to_string()))?;
@@ -46,7 +105,7 @@ pub fn git_repo_info(path: String) -> Result<Option<GitRepoInfo>, FmError> {
     };
 
     // Ahead / behind
-    let (ahead, behind) = match Command::new("git")
+    let (ahead, behind) = match browsing_git()
         .args([
             "-C",
             &path,
@@ -73,13 +132,7 @@ pub fn git_repo_info(path: String) -> Result<Option<GitRepoInfo>, FmError> {
     };
 
     // Dirty check
-    let dirty = match Command::new("git")
-        .args(["-C", &path, "status", "--porcelain=v1", "-unormal"])
-        .output()
-    {
-        Ok(o) if o.status.success() => !o.stdout.is_empty(),
-        _ => false,
-    };
+    let dirty = browsing_git_status(Path::new(&path), &[]).is_some_and(|out| !out.is_empty());
 
     Ok(Some(GitRepoInfo {
         branch,
@@ -108,7 +161,7 @@ pub fn git_pull(path: String) -> Result<String, FmError> {
 
 #[tauri::command]
 pub fn git_list_branches(path: String) -> Result<Vec<String>, FmError> {
-    let output = Command::new("git")
+    let output = browsing_git()
         .args(["-C", &path, "branch", "--format=%(refname:short)"])
         .output()
         .map_err(|e| FmError::Other(e.to_string()))?;

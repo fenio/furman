@@ -7,6 +7,7 @@
 use crate::models::{FmError, ProgressEvent, TransferCheckpoint};
 use std::collections::HashSet;
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
@@ -27,16 +28,21 @@ pub enum CopyResult {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
+/// True for a real directory, false for a link to one.
+fn is_real_dir(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|m| m.is_dir())
+}
+
 /// Count files (non-directory entries) inside a path recursively.
 pub fn count_files(path: &Path) -> u32 {
-    if !path.is_dir() {
+    if !is_real_dir(path) {
         return 1;
     }
     let mut count: u32 = 0;
     if let Ok(rd) = fs::read_dir(path) {
         for entry in rd.flatten() {
             let p = entry.path();
-            if p.is_dir() {
+            if is_real_dir(&p) {
                 count += count_files(&p);
             } else {
                 count += 1;
@@ -48,21 +54,69 @@ pub fn count_files(path: &Path) -> u32 {
 
 /// Total byte size of a path (recursive for directories).
 pub fn total_bytes(path: &Path) -> u64 {
-    if !path.is_dir() {
-        return fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    if !is_real_dir(path) {
+        return fs::symlink_metadata(path).map(|m| m.len()).unwrap_or(0);
     }
     let mut total: u64 = 0;
     if let Ok(rd) = fs::read_dir(path) {
         for entry in rd.flatten() {
             let p = entry.path();
-            if p.is_dir() {
+            if is_real_dir(&p) {
                 total += total_bytes(&p);
             } else {
-                total += fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+                total += fs::symlink_metadata(&p).map(|m| m.len()).unwrap_or(0);
             }
         }
     }
     total
+}
+
+/// Copying a folder into itself would recurse until the path is too long.
+fn reject_copy_into_itself(src: &Path, dest: &Path) -> Result<(), FmError> {
+    if is_real_dir(src) && dest.canonicalize()?.starts_with(src.canonicalize()?) {
+        return Err(FmError::Other(format!(
+            "cannot copy or move a folder into itself: {}",
+            src.display()
+        )));
+    }
+    Ok(())
+}
+
+/// Copy a file, or recreate a symlink, at `dst`.
+fn copy_file_or_link(src: &Path, dst: &Path) -> Result<(), FmError> {
+    let is_link = |p: &Path| fs::symlink_metadata(p).is_ok_and(|m| m.is_symlink());
+    let src_is_link = is_link(src);
+
+    // Writing through a link to the source would truncate the source.
+    if !(src_is_link && is_link(dst)) {
+        if let (Ok(a), Ok(b)) = (src.canonicalize(), dst.canonicalize()) {
+            if a == b {
+                return Err(FmError::Other(format!(
+                    "source and destination are the same file: {}",
+                    src.display()
+                )));
+            }
+        }
+    }
+
+    if !src_is_link {
+        fs::copy(src, dst)?;
+        return Ok(());
+    }
+
+    let target = fs::read_link(src)?;
+    match symlink(&target, dst) {
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            // Rename over the old entry, so a failure leaves it in place.
+            let temp = dst.with_file_name(format!(".furman-link-{}", uuid::Uuid::new_v4()));
+            symlink(&target, &temp)?;
+            fs::rename(&temp, dst).inspect_err(|_| {
+                let _ = fs::remove_file(&temp);
+            })?;
+            Ok(())
+        }
+        result => Ok(result?),
+    }
 }
 
 /// Minimum interval between progress events (50ms = ~20 updates/sec).
@@ -126,7 +180,7 @@ fn copy_recursive_with_completed(
         return Ok(CopyResult::Done);
     }
 
-    if src.is_dir() {
+    if is_real_dir(src) {
         fs::create_dir_all(dst)?;
         for entry in fs::read_dir(src)? {
             let entry = entry?;
@@ -161,8 +215,8 @@ fn copy_recursive_with_completed(
             fs::create_dir_all(parent)?;
         }
 
-        let size = fs::metadata(src).map(|m| m.len()).unwrap_or(0);
-        fs::copy(src, dst)?;
+        let size = fs::symlink_metadata(src).map(|m| m.len()).unwrap_or(0);
+        copy_file_or_link(src, dst)?;
         *bytes_done += size;
         *files_done += 1;
         completed_files.push(identity.clone());
@@ -237,6 +291,7 @@ pub fn copy_files_core_with_checkpoint(
             .file_name()
             .ok_or_else(|| FmError::Other(format!("invalid source path: {src}")))?;
         let dst_path = dest.join(file_name);
+        reject_copy_into_itself(&src_path, &dest)?;
 
         match copy_recursive_with_completed(
             &src_path,
@@ -346,6 +401,7 @@ pub fn move_files_core_with_checkpoint(
             .file_name()
             .ok_or_else(|| FmError::Other(format!("invalid source path: {src}")))?;
         let dst_path = dest.join(file_name);
+        reject_copy_into_itself(&src_path, &dest)?;
 
         // Try fast rename first.
         if fs::rename(&src_path, &dst_path).is_ok() {
@@ -393,7 +449,7 @@ pub fn move_files_core_with_checkpoint(
                             files_total,
                         }));
                     }
-                    if src_path.is_dir() {
+                    if is_real_dir(&src_path) {
                         fs::remove_dir_all(&src_path)?;
                     } else {
                         fs::remove_file(&src_path)?;
@@ -437,3 +493,4 @@ pub use crate::commands::directory::{create_directory, get_directory_size, list_
 pub use crate::commands::file::{
     check_conflicts, delete_files, delete_files_undoable, rename_file, restore_from_trash,
 };
+pub use crate::commands::git::git_repo_info;

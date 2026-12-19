@@ -1,3 +1,4 @@
+use super::git::{browsing_git, browsing_git_status};
 use crate::models::{DirListEvent, DirListing, FileEntry, FmError};
 use nix::sys::statvfs::statvfs;
 use nix::unistd::{Gid, Group, Uid, User};
@@ -5,7 +6,6 @@ use std::collections::HashMap;
 use std::fs;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::UNIX_EPOCH;
 use tauri::ipc::Channel;
 
@@ -62,7 +62,7 @@ fn get_git_statuses(dir_path: &Path) -> HashMap<String, char> {
     let mut map = HashMap::new();
 
     // Find repo root
-    let root_out = match Command::new("git")
+    let root_out = match browsing_git()
         .args([
             "-C",
             &dir_path.to_string_lossy(),
@@ -89,22 +89,11 @@ fn get_git_statuses(dir_path: &Path) -> HashMap<String, char> {
         .into_owned();
 
     // Run git status
-    let status_out = match Command::new("git")
-        .args([
-            "-C",
-            &root_canonical.to_string_lossy(),
-            "status",
-            "--porcelain=v1",
-            "-unormal",
-            "--ignored",
-        ])
-        .output()
-    {
-        Ok(o) if o.status.success() => o,
-        _ => return map,
+    let Some(status_out) = browsing_git_status(&root_canonical, &["--ignored"]) else {
+        return map;
     };
 
-    let output = String::from_utf8_lossy(&status_out.stdout);
+    let output = String::from_utf8_lossy(&status_out);
 
     for line in output.lines() {
         if line.len() < 4 {

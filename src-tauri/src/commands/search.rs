@@ -178,7 +178,7 @@ fn search_file_content(path: &PathBuf, matcher: &SearchMatcher) -> Option<(u32, 
             let trimmed = line.trim().to_string();
             // Cap snippet length for the frontend.
             let snippet = if trimmed.len() > 200 {
-                format!("{}...", &trimmed[..200])
+                format!("{}...", &trimmed[..trimmed.floor_char_boundary(200)])
             } else {
                 trimmed
             };
@@ -186,4 +186,22 @@ fn search_file_content(path: &PathBuf, matcher: &SearchMatcher) -> Option<(u32, 
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_line_is_cut_between_characters() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("long.txt");
+        fs::write(&path, format!("{}ą{}", "a".repeat(199), "b".repeat(50))).unwrap();
+
+        let matcher = SearchMatcher::new("aaa", false).unwrap();
+        let (line, snippet) = search_file_content(&path, &matcher).unwrap();
+
+        assert_eq!(line, 1);
+        assert_eq!(snippet, format!("{}...", "a".repeat(199)));
+    }
 }
