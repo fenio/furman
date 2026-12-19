@@ -17,8 +17,12 @@ jobs:
 
       - name: Start SFTP server
         run: |
+          mkdir -p "$RUNNER_TEMP/sftp-keys"
+          ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/sftp-key"
+          cp "$RUNNER_TEMP/sftp-key.pub" "$RUNNER_TEMP/sftp-keys/"
           docker run -d --name sftp-test \
             -p 2222:22 \
+            -v "$RUNNER_TEMP/sftp-keys:/home/testuser/.ssh/keys:ro" \
             atmoz/sftp testuser:testpass:::upload
 
           # Wait for sshd to be ready
@@ -45,6 +49,17 @@ jobs:
           done
           test -s ~/.ssh/known_hosts
 
+          # Only the proxy command reaches the server, so the test fails if the config is ignored.
+          cat >> ~/.ssh/config <<EOF
+          Host furman-ci
+            HostName unreachable.invalid
+            HostKeyAlias [localhost]:2222
+            User testuser
+            IdentityFile $RUNNER_TEMP/sftp-key
+            ProxyCommand nc localhost 2222
+          EOF
+          chmod 600 ~/.ssh/config
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
@@ -66,9 +81,11 @@ jobs:
           SFTP_TEST_USER: testuser
           SFTP_TEST_PASS: testpass
           FURMAN_COMPARE_SFTP_TEST_PORT: 2222
+          FURMAN_SSH_CONFIG_HOST: furman-ci
         run: |
           cargo test --test sftp_integration -- --test-threads=4
           cargo test --locked --lib loopback_sftp_native_comparison -- --ignored
+          cargo test --locked --lib ssh_config_host -- --ignored
 
       - name: Stop SFTP server
         if: always()

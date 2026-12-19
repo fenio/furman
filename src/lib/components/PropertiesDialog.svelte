@@ -1550,8 +1550,12 @@
         <table class="props-table">
           <tbody>
             <tr><td class="prop-label">Host</td><td class="prop-value">{sftpConnection.host}</td></tr>
-            <tr><td class="prop-label">Port</td><td class="prop-value">{sftpConnection.port}</td></tr>
-            <tr><td class="prop-label">Username</td><td class="prop-value">{sftpConnection.username}</td></tr>
+            {#if sftpConnection.sshConfig}
+              <tr><td class="prop-label">Settings</td><td class="prop-value">~/.ssh/config</td></tr>
+            {:else}
+              <tr><td class="prop-label">Port</td><td class="prop-value">{sftpConnection.port}</td></tr>
+              <tr><td class="prop-label">Username</td><td class="prop-value">{sftpConnection.username}</td></tr>
+            {/if}
             <tr><td class="prop-label">Protocol</td><td class="prop-value">SFTP (SSH File Transfer)</td></tr>
             <tr><td class="prop-label">Connection ID</td><td class="prop-value mono">{sftpConnection.connectionId}</td></tr>
             <tr><td class="prop-label">Current Path</td><td class="prop-value path">{path}</td></tr>

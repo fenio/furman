@@ -7,6 +7,7 @@ use russh::keys::PublicKeyOrCertificate;
 use russh_sftp::client::SftpSession;
 
 use super::helpers::sftperr;
+use super::system_ssh::{self, SystemSsh};
 use crate::models::FmError;
 
 // ── State ────────────────────────────────────────────────────────────────────
@@ -21,12 +22,22 @@ impl Default for SftpState {
 
 pub struct SftpConnection {
     pub session: Arc<SftpSession>,
-    pub ssh_handle: Arc<client::Handle<SshHandler>>,
+    pub ssh: Arc<SshLink>,
     pub host: String,
     pub port: u16,
     pub username: String,
     pub home_dir: String,
     pub operation_timeout_secs: u64,
+}
+
+/// The SSH connection an SFTP session runs on.
+pub enum SshLink {
+    Native(client::Handle<SshHandler>),
+    System {
+        host: String,
+        keepalive_secs: u64,
+        _ssh: SystemSsh,
+    },
 }
 
 // ── SSH Handler ──────────────────────────────────────────────────────────────
@@ -68,7 +79,51 @@ impl client::Handler for SshHandler {
 
 // ── Client Builder ──────────────────────────────────────────────────────────
 
+/// Connect through the system `ssh`. Port, user and keys come from its config.
+async fn build_system_client(
+    host: &str,
+    port: u16,
+    username: &str,
+    keepalive_interval: Option<u64>,
+    operation_timeout: Option<u64>,
+) -> Result<SftpConnection, FmError> {
+    let keepalive_secs = keepalive_interval.unwrap_or(30);
+    let (ssh, stream) = system_ssh::connect(host, keepalive_secs)?;
+    let defaults = russh_sftp::client::Config::default();
+    let request_timeout_secs = defaults.request_timeout_secs;
+    let handshake = russh_sftp::client::Config {
+        request_timeout_secs: system_ssh::HANDSHAKE_TIMEOUT_SECS,
+        ..defaults
+    };
+    let sftp = match SftpSession::new_with_config(stream, handshake).await {
+        Ok(sftp) => sftp,
+        Err(e) => return Err(ssh.error(e).await),
+    };
+    sftp.set_timeout(request_timeout_secs);
+    let home_dir = sftp
+        .canonicalize(".")
+        .await
+        .map_err(|e| sftperr(format!("Failed to resolve home dir: {e}")))?;
+
+    Ok(SftpConnection {
+        session: Arc::new(sftp),
+        ssh: Arc::new(SshLink::System {
+            host: host.to_string(),
+            keepalive_secs,
+            _ssh: ssh,
+        }),
+        host: host.to_string(),
+        port,
+        username: username.to_string(),
+        home_dir,
+        operation_timeout_secs: operation_timeout.unwrap_or(60),
+    })
+}
+
 /// Establish an SSH connection and start the SFTP subsystem.
+///
+/// With `auth_method` "config", `host` is a name from `~/.ssh/config`, and the
+/// port, username and keys come from there instead of from the arguments.
 pub async fn build_sftp_client(
     host: &str,
     port: u16,
@@ -82,6 +137,11 @@ pub async fn build_sftp_client(
     keepalive_interval: Option<u64>,
     operation_timeout: Option<u64>,
 ) -> Result<SftpConnection, FmError> {
+    if auth_method == "config" {
+        return build_system_client(host, port, username, keepalive_interval, operation_timeout)
+            .await;
+    }
+
     let config = client::Config {
         inactivity_timeout: Some(std::time::Duration::from_secs(inactivity_timeout.unwrap_or(300))),
         keepalive_interval: Some(std::time::Duration::from_secs(keepalive_interval.unwrap_or(30))),
@@ -196,7 +256,7 @@ pub async fn build_sftp_client(
 
     Ok(SftpConnection {
         session: Arc::new(sftp),
-        ssh_handle: Arc::new(handle),
+        ssh: Arc::new(SshLink::Native(handle)),
         host: host.to_string(),
         port,
         username: username.to_string(),

@@ -586,7 +586,7 @@ export class PanelData {
     this.loading = true;
     this.error = null;
     try {
-      const homeDir = await sftpConnect(info.connectionId, info.host, info.port, info.username, password ? 'password' : keyPath ? 'key' : 'agent', password, keyPath, keyPassphrase, agentSocket, appState.sftpInactivityTimeout, appState.sftpKeepaliveInterval, appState.sftpOperationTimeout);
+      const homeDir = await sftpConnect(info.connectionId, info.host, info.port, info.username, info.sshConfig ? 'config' : password ? 'password' : keyPath ? 'key' : 'agent', password, keyPath, keyPassphrase, agentSocket, appState.sftpInactivityTimeout, appState.sftpKeepaliveInterval, appState.sftpOperationTimeout);
       this.releaseTemporaryArchive();
       this.backend = 'sftp';
       this.sftpConnection = info;

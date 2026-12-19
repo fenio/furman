@@ -392,7 +392,7 @@ async fn loopback_sftp_native_comparison_preserves_payloads_and_the_original_pan
         let budget = ScanBudget::new();
         let cancel = AtomicBool::new(false);
         let session = Session::from_ssh(
-            &connection.ssh_handle,
+            &connection.ssh,
             "localhost".into(),
             port,
             &cancel,
@@ -436,7 +436,7 @@ async fn loopback_sftp_native_comparison_preserves_payloads_and_the_original_pan
     });
     let cancel = AtomicBool::new(false);
     let session = Session::from_ssh(
-        &connection.ssh_handle,
+        &connection.ssh,
         "localhost".into(),
         port,
         &cancel,
@@ -470,4 +470,30 @@ async fn loopback_sftp_native_comparison_preserves_payloads_and_the_original_pan
         .await
         .unwrap();
     connection.session.remove_dir(root).await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires FURMAN_SSH_CONFIG_HOST, a host in ~/.ssh/config that logs in without prompts"]
+async fn ssh_config_host_connects_and_compares_on_its_own_session() {
+    let host = std::env::var("FURMAN_SSH_CONFIG_HOST").unwrap();
+    let connect = |host: String| async move {
+        crate::sftp::client::build_sftp_client(
+            &host, 22, "", "config", None, None, None, None, None, None, None,
+        )
+        .await
+    };
+    let connection = connect(host.clone()).await.unwrap();
+    assert!(connection.home_dir.starts_with('/'));
+    connection.session.read_dir(".").await.unwrap();
+
+    let budget = ScanBudget::new();
+    let cancel = AtomicBool::new(false);
+    let session = Session::from_ssh(&connection.ssh, host, 22, &cancel, &budget)
+        .await
+        .unwrap();
+    drop(session);
+    connection.session.read_dir(".").await.unwrap();
+
+    let error = connect("furman-no-such-host.invalid".into()).await.err().unwrap();
+    assert!(error.to_string().contains("furman-no-such-host.invalid"), "{error}");
 }

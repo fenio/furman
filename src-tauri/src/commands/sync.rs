@@ -375,7 +375,7 @@ async fn collect_files(
                     )
                 })?;
                 (
-                    connection.ssh_handle.clone(),
+                    connection.ssh.clone(),
                     connection.host.clone(),
                     connection.port,
                 )

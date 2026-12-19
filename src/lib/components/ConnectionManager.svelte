@@ -122,7 +122,7 @@
     connectError = '';
     const panel = panels.active;
     const connectionId = `sftp-${Date.now()}`;
-    const info: SftpConnectionInfo = { connectionId, host, port, username, agentSocket };
+    const info: SftpConnectionInfo = { connectionId, host, port, username, agentSocket, sshConfig: authMethod === 'config' };
     try {
       await panel.connectSftp(info, password, keyPath, keyPassphrase, agentSocket);
       onClose();

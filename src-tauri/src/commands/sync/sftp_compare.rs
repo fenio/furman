@@ -3,6 +3,8 @@
 use super::{is_excluded, FileInfo};
 use crate::models::FmError;
 use crate::s3::scan::{ScanBudget, ScanProgress};
+use crate::sftp::client::SshLink;
+use crate::sftp::system_ssh::{self, SystemSsh};
 use crate::sftp::{helpers::parse_sftp_path, sftperr};
 use russh_sftp::{
     client::{error::Error as SftpError, RawSftpSession},
@@ -17,16 +19,35 @@ pub(super) struct Session {
     raw: RawSftpSession,
     host: String,
     port: u16,
+    /// Set when this session runs on its own `ssh` process.
+    _ssh: Option<SystemSsh>,
 }
 
 impl Session {
     pub(super) async fn from_ssh(
-        ssh: &russh::client::Handle<crate::sftp::client::SshHandler>,
+        link: &SshLink,
         host: String,
         port: u16,
         cancel: &AtomicBool,
         budget: &ScanBudget,
     ) -> Result<Self, FmError> {
+        let ssh = match link {
+            SshLink::Native(handle) => handle,
+            SshLink::System {
+                host: alias,
+                keepalive_secs,
+                ..
+            } => {
+                let (ssh, stream) = system_ssh::connect(alias, *keepalive_secs)?;
+                return match Self::new(stream, host, port, cancel, budget).await {
+                    Ok(session) => Ok(Self {
+                        _ssh: Some(ssh),
+                        ..session
+                    }),
+                    Err(e) => Err(e),
+                };
+            }
+        };
         let channel = budget
             .request(cancel, async {
                 ssh.channel_open_session()
@@ -56,6 +77,7 @@ impl Session {
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
         let raw = RawSftpSession::new(stream);
+        raw.set_timeout(system_ssh::HANDSHAKE_TIMEOUT_SECS);
         budget
             .request(cancel, async {
                 raw.init()
@@ -63,7 +85,13 @@ impl Session {
                     .map_err(|e| sftperr(format!("Initialize comparison SFTP subsystem: {e}")))
             })
             .await?;
-        Ok(Self { raw, host, port })
+        raw.set_timeout(russh_sftp::client::Config::default().request_timeout_secs);
+        Ok(Self {
+            raw,
+            host,
+            port,
+            _ssh: None,
+        })
     }
 }
 

@@ -648,6 +648,8 @@ export interface SftpConnectionInfo {
   port: number;
   username: string;
   agentSocket?: string;
+  /** `host` is a name from ~/.ssh/config, which also supplies the port, user and keys. */
+  sshConfig?: boolean;
 }
 
 export interface SftpProfile extends ConnectionProfileBase {
@@ -655,7 +657,7 @@ export interface SftpProfile extends ConnectionProfileBase {
   host: string;
   port: number;
   username: string;
-  authMethod: 'password' | 'key' | 'agent';
+  authMethod: 'password' | 'key' | 'agent' | 'config';
   keyPath?: string;
   agentSocket?: string;
 }
