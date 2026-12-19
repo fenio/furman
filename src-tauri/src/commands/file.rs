@@ -101,7 +101,7 @@ pub fn move_files(
 pub fn delete_files(paths: Vec<String>, use_trash: bool) -> Result<(), FmError> {
     for p in &paths {
         let path = PathBuf::from(p);
-        if !path.exists() {
+        if std::fs::symlink_metadata(&path).is_err() {
             return Err(FmError::NotFound(p.clone()));
         }
 
@@ -126,7 +126,7 @@ pub fn delete_files_undoable(paths: Vec<String>) -> Result<Vec<TrashInfo>, FmErr
 
     for p in &paths {
         let path = PathBuf::from(p);
-        if !path.exists() {
+        if std::fs::symlink_metadata(&path).is_err() {
             return Err(FmError::NotFound(p.clone()));
         }
 
@@ -145,7 +145,8 @@ fn trash_item_platform(path: &std::path::Path) -> Result<String, FmError> {
     use objc2::rc::Retained;
     use objc2_foundation::{NSFileManager, NSString, NSURL};
 
-    let abs = path.canonicalize().map_err(FmError::Io)?;
+    // `absolute` keeps a symlink itself; `canonicalize` would trash its target.
+    let abs = std::path::absolute(path).map_err(FmError::Io)?;
     let path_str = abs.to_string_lossy();
     let ns_path = NSString::from_str(&path_str);
     let url = NSURL::fileURLWithPath(&ns_path);
@@ -186,7 +187,7 @@ pub fn restore_from_trash(items: Vec<TrashInfo>) -> Result<(), FmError> {
         let trash_path = PathBuf::from(&item.trash_path);
         let original_path = PathBuf::from(&item.original_path);
 
-        if !trash_path.exists() {
+        if std::fs::symlink_metadata(&trash_path).is_err() {
             return Err(FmError::NotFound(format!(
                 "Trash item not found: {}",
                 item.trash_path
@@ -215,7 +216,7 @@ pub fn check_conflicts(sources: Vec<String>, destination: String) -> Vec<String>
         .into_iter()
         .filter(|src| {
             if let Some(name) = PathBuf::from(src).file_name() {
-                dest.join(name).exists()
+                std::fs::symlink_metadata(dest.join(name)).is_ok()
             } else {
                 false
             }
