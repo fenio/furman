@@ -22,15 +22,17 @@
   let host = $state(init?.host ?? '');
   let port = $state(init?.port ?? 22);
   let username = $state(init?.username ?? '');
-  let authMethod = $state<'password' | 'key' | 'agent' | 'config'>(init?.authMethod ?? 'password');
+  let useConfig = $state(init?.authMethod === 'config');
+  let loginMethod = $state<'password' | 'key' | 'agent'>(
+    init && init.authMethod !== 'config' ? init.authMethod : 'password',
+  );
+  const authMethod = $derived(useConfig ? 'config' : loginMethod);
   let password = $state('');
   let keyPath = $state(init?.keyPath ?? '');
   let keyPassphrase = $state('');
   let agentSocket = $state(init?.agentSocket ?? '');
   let connecting = $state(false);
   let connectError = $state('');
-
-  const useConfig = $derived(authMethod === 'config');
 
   function canConnect(): boolean {
     if (!host) return false;
@@ -147,9 +149,19 @@
       </div>
     {/if}
 
+    <div>
+      <label class="check-label">
+        <input type="checkbox" bind:checked={useConfig} />
+        Use ~/.ssh/config
+      </label>
+      {#if useConfig}
+        <div class="hint">Port, username, keys and proxies come from your SSH config.</div>
+      {/if}
+    </div>
+
     <div class="field-row">
       <div class="field" style="flex:3">
-        <label for="sftp-host">{useConfig ? 'Host in ~/.ssh/config' : 'Host'}</label>
+        <label for="sftp-host">Host</label>
         <input id="sftp-host" type="text" bind:value={host} placeholder={useConfig ? 'my-server' : 'example.com'} />
       </div>
       {#if !useConfig}
@@ -165,30 +177,26 @@
         <label for="sftp-username">Username</label>
         <input id="sftp-username" type="text" bind:value={username} placeholder="user" />
       </div>
-    {/if}
 
-    <div class="field">
-      <!-- svelte-ignore a11y_label_has_associated_control -->
-      <label>Authentication</label>
-      <div class="auth-options">
-        <label class="radio-label">
-          <input type="radio" bind:group={authMethod} value="password" />
-          Password
-        </label>
-        <label class="radio-label">
-          <input type="radio" bind:group={authMethod} value="key" />
-          SSH Key
-        </label>
-        <label class="radio-label">
-          <input type="radio" bind:group={authMethod} value="agent" />
-          SSH Agent
-        </label>
-        <label class="radio-label">
-          <input type="radio" bind:group={authMethod} value="config" />
-          SSH Config
-        </label>
+      <div class="field">
+        <!-- svelte-ignore a11y_label_has_associated_control -->
+        <label>Authentication</label>
+        <div class="auth-options">
+          <label class="radio-label">
+            <input type="radio" bind:group={loginMethod} value="password" />
+            Password
+          </label>
+          <label class="radio-label">
+            <input type="radio" bind:group={loginMethod} value="key" />
+            SSH Key
+          </label>
+          <label class="radio-label">
+            <input type="radio" bind:group={loginMethod} value="agent" />
+            SSH Agent
+          </label>
+        </div>
       </div>
-    </div>
+    {/if}
 
     {#if authMethod === 'agent'}
       <div class="field">
@@ -327,13 +335,20 @@
     padding: 4px 0;
   }
 
-  .radio-label {
+  .radio-label,
+  .check-label {
     display: flex;
     align-items: center;
     gap: 5px;
     font-size: 13px;
     color: var(--text-primary);
     cursor: pointer;
+  }
+
+  .hint {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text-secondary);
   }
 
   .optional {
