@@ -381,6 +381,13 @@
       } else if (op.type === 'rename' && op.newPath && op.originalName) {
         await renameFile(op.newPath, op.originalName);
         statusState.setMessage(`Renamed back to ${op.originalName}`);
+      } else if (op.type === 'move') {
+        const taken = await transfersState.undoMove(op);
+        if (taken.length > 0) {
+          op.undone = false; // Nothing moved, so it can be undone once the names are free.
+          appState.showAlert('Undo would replace files that are there now:\n' + taken.join('\n'));
+        }
+        return; // The finished transfer reloads the panels.
       } else {
         statusState.setMessage('Cannot undo this operation');
         return;

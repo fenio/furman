@@ -1,11 +1,12 @@
 import type { ProgressEvent, TransferCheckpoint } from '#lib/types/index.js';
-import { cancelFileOperation, pauseFileOperation, copyFiles, moveFiles, deleteFiles, extractArchive, createTempDir, cleanupTempPath } from '#lib/services/tauri.js';
+import { checkConflicts, cancelFileOperation, pauseFileOperation, copyFiles, moveFiles, deleteFiles, extractArchive, createTempDir, cleanupTempPath } from '#lib/services/tauri.js';
 import { s3Download, s3Upload, s3CopyObjects, s3DeleteObjects, s3UploadEncrypted, type EncryptionConfig } from '#lib/services/s3.js';
 import { sftpDownload, sftpUpload, sftpDelete } from '#lib/services/sftp.js';
 import { formatSize } from '#lib/utils/format.js';
 import { appState } from '#lib/state/app.svelte.js';
 import { statusState } from '#lib/state/status.svelte.js';
 import { errorText } from '#lib/utils/error-report.js';
+import { operationsState, type Operation } from '#lib/state/operations.svelte.js';
 
 export type TransferStatus = 'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'cancelled';
 type TransferType = 'copy' | 'move' | 'extract' | 'delete';
@@ -39,6 +40,8 @@ export interface Transfer {
   pauseRequested?: boolean;
   cancelRequested?: boolean;
   stagingPath?: string;
+  /** Whether to offer undo after a local move. Decided when the move starts. */
+  canUndo?: boolean;
   /** Name to focus in the source panel after a move completes. */
   srcFocusName?: string;
   speedBytesPerSec: number;
@@ -121,6 +124,42 @@ class TransfersState {
     this.panelVisible = true;
     this.dialogVisible = true;
     this.processQueue();
+  }
+
+  /**
+   * Move the files of a finished local move back to where they came from.
+   * Returns the original paths that are taken now; nothing moves if there are any.
+   */
+  async undoMove(op: Operation): Promise<string[]> {
+    const byParent = new Map<string, string[]>();
+    for (const source of op.sourcePaths ?? []) {
+      const path = source.replace(/\/+$/, '');
+      const slash = path.lastIndexOf('/');
+      const parent = path.slice(0, slash) || '/';
+      const moved = `${op.destination!.replace(/\/+$/, '')}/${path.slice(slash + 1)}`;
+      byParent.set(parent, [...(byParent.get(parent) ?? []), moved]);
+    }
+
+    const taken: string[] = [];
+    for (const [parent, moved] of byParent) {
+      for (const path of await checkConflicts(moved, parent)) {
+        taken.push(`${parent.replace(/\/+$/, '')}/${path.split('/').pop()}`);
+      }
+    }
+    if (taken.length > 0) return taken;
+
+    for (const [parent, moved] of byParent) {
+      this.enqueue({
+        id: `undo-${op.id}-${parent}`,
+        type: 'move',
+        sources: moved,
+        destination: parent,
+        srcBackend: 'local',
+        destBackend: 'local',
+        canUndo: false,
+      });
+    }
+    return [];
   }
 
   /** Start queued transfers up to maxConcurrent slots. */
@@ -349,6 +388,17 @@ class TransfersState {
       await this.releaseStaging(t);
       t.checkpoint = null;
       t.phase = undefined;
+      if (t.canUndo) {
+        operationsState.push({
+          id: t.id,
+          type: 'move',
+          timestamp: Date.now(),
+          backend: 'local',
+          sourcePaths: t.sources,
+          destination: t.destination,
+          undone: false,
+        });
+      }
       this.complete(t.id);
     } catch (err: unknown) {
       await this.releaseStaging(t);
@@ -425,6 +475,8 @@ class TransfersState {
 
     if (t.type === 'move') {
       if (srcBackend === 'local' && destBackend === 'local') {
+        // A move that replaces or merges something can't be reversed by moving back.
+        t.canUndo ??= (await checkConflicts(t.sources, t.destination)).length === 0;
         return await moveFiles(t.id, t.sources, t.destination, onProgress, t.checkpoint);
       }
       // S3 move = copy/download + delete source
