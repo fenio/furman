@@ -11,6 +11,7 @@ import { mountNetworkShare } from '#lib/services/mount.js';
 import { appState } from '#lib/state/app.svelte.js';
 import { connectionsState } from '#lib/state/connections.svelte.js';
 import { comparisonState, type ComparisonSide } from '#lib/state/comparison.svelte.js';
+import { folderVisits } from '#lib/state/folder-visits.js';
 import { s3NavigationCache, clearS3NavigationCache } from '#lib/state/navigation-cache.svelte.js';
 
 /// Threshold above which we use streamed directory listing.
@@ -404,6 +405,7 @@ export class PanelData {
 
   /** Load a local directory using streamed listing for progressive rendering. */
   private async loadDirectoryStreamed(path: string, focusName?: string) {
+    const previousPath = this.path;
     this.streamComplete = false;
     this.entries = [];
     this.selectedPaths = new SvelteSet();
@@ -464,6 +466,7 @@ export class PanelData {
 
     // Track history
     if (!this.navigatingHistory && !this.error) {
+      if (this.path !== previousPath) folderVisits.record(this.path);
       this.history = [...this.history.slice(0, this.historyIndex + 1), this.path];
       this.historyIndex = this.history.length - 1;
     }

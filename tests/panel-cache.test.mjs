@@ -13,7 +13,7 @@ let fixtureId = 0;
 
 async function panelFixture(fetch, tauri) {
   const key = `panelCacheFixture${fixtureId++}`;
-  const fixture = { cache: new NavigationCache(), fetch, onStored: () => {} };
+  const fixture = { cache: new NavigationCache(), fetch, onStored: () => {}, visits: [] };
   globalThis[key] = fixture;
   const put = fixture.cache.put.bind(fixture.cache);
   fixture.cache.put = (...args) => { const result = put(...args); fixture.onStored(result); return result; };
@@ -27,6 +27,7 @@ async function panelFixture(fetch, tauri) {
     '#lib/services/s3.js': data(`export const s3Connect=async()=>{};export const s3Disconnect=async()=>{};export const s3IsObjectEncrypted=async()=>{};export const s3ListObjectsPage=(...args)=>globalThis[${JSON.stringify(key)}].fetch(...args);`),
     '#lib/state/app.svelte.js': data('export const appState={sortField:"name",sortDirection:"asc",defaultViewMode:"list"};'),
     '#lib/state/connections.svelte.js': data('export const connectionsState={};'),
+    '#lib/state/folder-visits.js': data(`export const folderVisits={record:path=>globalThis[${JSON.stringify(key)}].visits.push(path)};`),
     '#lib/state/comparison.svelte.js': data('export const comparisonState={active:false};'),
     '#lib/state/navigation-cache.svelte.js': data(`export const s3NavigationCache=globalThis[${JSON.stringify(key)}].cache;export const clearS3NavigationCache=()=>s3NavigationCache.clear();`),
   };
@@ -118,13 +119,15 @@ test('local navigation watches and records the folder just opened, not the previ
   };
   const core = data('export const invoke=async(...args)=>globalThis.__localListing(...args);export class Channel{}');
   const tauri = data(stripTypeScriptTypes(readFileSync(new URL('../src/lib/services/tauri.ts', import.meta.url), 'utf8')).replace(/(['"])@tauri-apps\/api\/core\1/, JSON.stringify(core)));
-  const { panel, cleanup } = await panelFixture(async () => {}, tauri);
+  const { panel, visits, cleanup } = await panelFixture(async () => {}, tauri);
   try {
     panel.backend = 'local';
     for (const path of ['/home', '/home/Public', '/home/Public/sub']) await panel.loadDirectory(path);
     await new Promise(setImmediate);
     assert.deepEqual(watched, ['/home', '/home/Public', '/home/Public/sub']);
     assert.deepEqual([...panel.history], ['/home', '/home/Public', '/home/Public/sub']);
+    await panel.loadDirectory('/home/Public/sub'); // Refreshing is not a visit.
+    assert.deepEqual(visits, ['/home', '/home/Public', '/home/Public/sub']);
     globalThis.__localListing = () => { throw new Error('not found'); };
     await panel.loadDirectory('/missing');
     assert.match(panel.error, /not found/);

@@ -1,12 +1,14 @@
 <script lang="ts">
   import type { Command } from '#lib/state/commands.svelte.js';
+  import { searchPalette } from '#lib/utils/palette-search.js';
 
   interface Props {
     commands: Command[];
+    folders: Command[];
     onClose: () => void;
   }
 
-  let { commands, onClose }: Props = $props();
+  let { commands, folders, onClose }: Props = $props();
 
   let query = $state('');
   let cursorIndex = $state(0);
@@ -15,9 +17,7 @@
 
   const filteredCommands = $derived.by(() => {
     const enabled = commands.filter((c) => c.enabled?.() !== false);
-    if (!query) return enabled;
-    const lower = query.toLowerCase();
-    return enabled.filter((c) => c.label.toLowerCase().includes(lower));
+    return searchPalette(enabled, folders, query);
   });
 
   $effect(() => {
@@ -88,6 +88,7 @@
     'S3': 'var(--git-conflict)',
     'Search': 'var(--text-accent)',
     'Display': 'var(--git-ignored)',
+    'Folder': 'var(--text-accent)',
   };
 </script>
 
@@ -105,7 +106,7 @@
       bind:value={query}
       oninput={handleInput}
       class="palette-input"
-      placeholder="Type a command..."
+      placeholder="Type a command or folder..."
       spellcheck="false"
       autocomplete="off"
     />
@@ -121,12 +122,15 @@
             {cmd.category}
           </span>
           <span class="cmd-label">{cmd.label}</span>
+          {#if cmd.detail}
+            <span class="cmd-detail" title={cmd.detail}>{cmd.detail}</span>
+          {/if}
           {#if cmd.shortcut}
             <span class="cmd-shortcut">{cmd.shortcut}</span>
           {/if}
         </button>
       {:else}
-        <div class="cmd-empty">No matching commands</div>
+        <div class="cmd-empty">No matching commands or folders</div>
       {/each}
     </div>
   </div>
@@ -224,6 +228,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .cmd-detail {
+    flex: 0 1 auto;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    color: var(--text-secondary);
   }
 
   .cmd-shortcut {

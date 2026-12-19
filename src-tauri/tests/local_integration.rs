@@ -1177,6 +1177,24 @@ fn trashing_a_link_leaves_its_target_alone() {
     }
 }
 
+#[test]
+fn restoring_never_replaces_a_newer_file() {
+    let ctx = LocalTestContext::new();
+    ctx.put_file("trash/a.txt", b"old a");
+    ctx.put_file("trash/b.txt", b"old b");
+    ctx.put_file("b.txt", b"new b");
+    let item = |name: &str| app_lib::models::TrashInfo {
+        original_path: ctx.abs(name),
+        trash_path: ctx.abs(&format!("trash/{name}")),
+    };
+
+    assert!(local::restore_from_trash(vec![item("a.txt"), item("b.txt")]).is_err());
+
+    ctx.assert_file_content("b.txt", b"new b");
+    ctx.assert_file_content("trash/b.txt", b"old b");
+    ctx.assert_not_exists("a.txt");
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // Browsing untrusted repositories
 // ═══════════════════════════════════════════════════════════════════════════════

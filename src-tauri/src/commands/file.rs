@@ -183,6 +183,13 @@ fn trash_item_platform(path: &std::path::Path) -> Result<String, FmError> {
 /// The caller is responsible for ensuring the original parent directory exists.
 #[tauri::command]
 pub fn restore_from_trash(items: Vec<TrashInfo>) -> Result<(), FmError> {
+    // Renaming would silently replace a file created since the delete.
+    for item in &items {
+        if std::fs::symlink_metadata(&item.original_path).is_ok() {
+            return Err(FmError::AlreadyExists(item.original_path.clone()));
+        }
+    }
+
     for item in &items {
         let trash_path = PathBuf::from(&item.trash_path);
         let original_path = PathBuf::from(&item.original_path);
