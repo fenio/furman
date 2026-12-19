@@ -18,6 +18,7 @@
       case 'copy': return 'Copy';
       case 'move': return 'Move';
       case 'extract': return 'Extract';
+      case 'archive': return 'Archive';
       case 'delete': return 'Delete';
       default: return type;
     }
@@ -28,6 +29,7 @@
       case 'copy': return 'Copied';
       case 'move': return 'Moved';
       case 'extract': return 'Extracted';
+      case 'archive': return 'Archived';
       case 'delete': return 'Deleted';
       default: return type;
     }
@@ -38,6 +40,7 @@
       case 'copy': return 'Copying';
       case 'move': return 'Moving';
       case 'extract': return 'Extracting';
+      case 'archive': return 'Archiving';
       case 'delete': return 'Deleting';
       default: return type;
     }

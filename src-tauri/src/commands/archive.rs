@@ -1,8 +1,10 @@
 use crate::commands::file::FileOpState;
+use crate::local::{self, OpFlags};
 use crate::models::{DirListing, FileEntry, FmError, ProgressEvent};
 use std::collections::HashSet;
+use std::io::Read;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tauri::ipc::Channel;
@@ -33,6 +35,18 @@ pub fn list_archive(archive_path: String, internal_path: String) -> Result<DirLi
     build_listing(&archive_path, &prefix, &raw_entries)
 }
 
+/// Explain why `7z` could not be started.
+fn seven_zip_error(e: &std::io::Error) -> FmError {
+    if e.kind() != std::io::ErrorKind::NotFound {
+        return FmError::Other(format!("Failed to run 7z: {e}"));
+    }
+    #[cfg(target_os = "macos")]
+    let hint = "brew install 7zip";
+    #[cfg(not(target_os = "macos"))]
+    let hint = "sudo apt install p7zip-full (or your distro's equivalent)";
+    FmError::Other(format!("7z not found. Install with: {hint}"))
+}
+
 /// Run `7z l -slt <archive>` and parse the technical listing output.
 ///
 /// The -slt flag produces a machine-readable format with key = value pairs per entry.
@@ -40,16 +54,7 @@ fn list_7z_cli(archive_path: &str) -> Result<Vec<RawEntry>, FmError> {
     let output = Command::new("7z")
         .args(["l", "-slt", archive_path])
         .output()
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
-                #[cfg(target_os = "macos")]
-                { FmError::Other("7z not found. Install with: brew install 7zip".to_string()) }
-                #[cfg(target_os = "linux")]
-                { FmError::Other("7z not found. Install with: sudo apt install p7zip-full (or your distro's equivalent)".to_string()) }
-            } else {
-                FmError::Other(format!("Failed to run 7z: {e}"))
-            }
-        })?;
+        .map_err(|e| seven_zip_error(&e))?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -343,14 +348,7 @@ pub fn extract_archive_to_temp(
         .output()
         .map_err(|e| {
             let _ = std::fs::remove_dir_all(&tmp_dir);
-            if e.kind() == std::io::ErrorKind::NotFound {
-                #[cfg(target_os = "macos")]
-                { FmError::Other("7z not found. Install with: brew install 7zip".to_string()) }
-                #[cfg(target_os = "linux")]
-                { FmError::Other("7z not found. Install with: sudo apt install p7zip-full (or your distro's equivalent)".to_string()) }
-            } else {
-                FmError::Other(format!("Failed to run 7z: {e}"))
-            }
+            seven_zip_error(&e)
         })?;
 
     if !output.status.success() {
@@ -424,7 +422,7 @@ pub fn extract_archive(
 
     let files_total = internal_paths.len() as u32;
 
-    let flags = Arc::new(crate::local::OpFlags {
+    let flags = Arc::new(OpFlags {
         cancel: AtomicBool::new(false),
         pause: AtomicBool::new(false),
     });
@@ -446,16 +444,7 @@ pub fn extract_archive(
     let mut child = Command::new("7z")
         .args(&args)
         .spawn()
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
-                #[cfg(target_os = "macos")]
-                { FmError::Other("7z not found. Install with: brew install 7zip".to_string()) }
-                #[cfg(target_os = "linux")]
-                { FmError::Other("7z not found. Install with: sudo apt install p7zip-full (or your distro's equivalent)".to_string()) }
-            } else {
-                FmError::Other(format!("Failed to run 7z: {e}"))
-            }
-        })?;
+        .map_err(|e| seven_zip_error(&e))?;
 
     {
         let mut map = match state.0.lock() {
@@ -469,32 +458,13 @@ pub fn extract_archive(
         map.insert(id.clone(), flags.clone());
     }
 
-    // Poll the child process, checking cancel flag between polls.
-    let result = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                if status.success() {
-                    break Ok(());
-                } else {
-                    break Err(FmError::Other(format!(
-                        "7z extract failed with exit code: {}",
-                        status.code().unwrap_or(-1)
-                    )));
-                }
-            }
-            Ok(None) => {
-                // Still running — check cancel flag.
-                if flags.cancel.load(Ordering::Relaxed) {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    break Err(FmError::Other("Operation cancelled".into()));
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-            Err(e) => {
-                break Err(FmError::Other(format!("Failed to wait on 7z: {e}")));
-            }
-        }
+    let result = match wait_or_cancel(&mut child, &flags) {
+        Ok(status) if status.success() => Ok(()),
+        Ok(status) => Err(FmError::Other(format!(
+            "7z extract failed with exit code: {}",
+            status.code().unwrap_or(-1)
+        ))),
+        Err(e) => Err(e),
     };
 
     // Clean up the flags from state.
@@ -515,4 +485,222 @@ pub fn extract_archive(
     });
 
     Ok(())
+}
+
+/// Wait for `child`, killing it if the operation is cancelled.
+fn wait_or_cancel(child: &mut Child, flags: &OpFlags) -> Result<ExitStatus, FmError> {
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status),
+            Ok(None) if flags.cancel.load(Ordering::Relaxed) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(FmError::Other("Operation cancelled".into()));
+            }
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(100)),
+            Err(e) => return Err(FmError::Other(format!("Failed to wait on 7z: {e}"))),
+        }
+    }
+}
+
+/// Pack `sources`, which share one parent folder, into a new zip or 7z file.
+#[tauri::command(async)]
+pub fn create_archive(
+    id: String,
+    sources: Vec<String>,
+    archive_path: String,
+    channel: Channel<ProgressEvent>,
+    state: tauri::State<'_, FileOpState>,
+) -> Result<(), FmError> {
+    let flags = Arc::new(OpFlags {
+        cancel: AtomicBool::new(false),
+        pause: AtomicBool::new(false),
+    });
+    state
+        .0
+        .lock()
+        .map_err(|e| FmError::Other(e.to_string()))?
+        .insert(id.clone(), flags.clone());
+
+    let bytes_total = sources.iter().map(|s| local::total_bytes(Path::new(s))).sum::<u64>();
+    let files_total = sources.len() as u32;
+    let progress_id = id.clone();
+    let result = pack(&sources, Path::new(&archive_path), &flags, move |percent| {
+        let _ = channel.send(ProgressEvent {
+            id: progress_id.clone(),
+            bytes_done: (bytes_total as f64 * f64::from(percent) / 100.0) as u64,
+            bytes_total,
+            current_file: String::new(),
+            files_done: if percent == 100 { files_total } else { 0 },
+            files_total,
+        });
+    });
+
+    if let Ok(mut map) = state.0.lock() {
+        map.remove(&id);
+    }
+    result
+}
+
+fn pack(
+    sources: &[String],
+    archive: &Path,
+    flags: &OpFlags,
+    on_percent: impl Fn(u8) + Send + 'static,
+) -> Result<(), FmError> {
+    let format = match archive.extension().and_then(|e| e.to_str()) {
+        Some("zip") => "-tzip",
+        Some("7z") => "-t7z",
+        _ => return Err(FmError::Other("Archive name must end in .zip or .7z".into())),
+    };
+    if std::fs::symlink_metadata(archive).is_ok() {
+        return Err(FmError::AlreadyExists(archive.to_string_lossy().into_owned()));
+    }
+    let folder = archive
+        .parent()
+        .ok_or_else(|| FmError::Other("Invalid archive path".into()))?;
+    let root = sources
+        .first()
+        .and_then(|s| Path::new(s).parent())
+        .ok_or_else(|| FmError::Other("Nothing to archive".into()))?;
+
+    // "./" keeps names starting with "-" or "@" from being read as options.
+    let mut names = Vec::with_capacity(sources.len());
+    for source in sources {
+        let source = Path::new(source);
+        match source.file_name() {
+            Some(name) if source.parent() == Some(root) => names.push(Path::new(".").join(name)),
+            _ => return Err(FmError::Other("Archived items must be in one folder".into())),
+        }
+    }
+
+    // Built aside, so a failed or cancelled run leaves nothing behind.
+    let work = tempfile::Builder::new().prefix(".furman-archive-").tempdir_in(folder)?;
+    let partial = std::path::absolute(work.path().join("archive"))?
+        .with_extension(format.trim_start_matches("-t"));
+    let log = work.path().join("errors");
+
+    let mut child = Command::new("7z")
+        // -snl stores links as links, -spd takes names literally, -bsp1 prints percentages.
+        .args(["a", format, "-snl", "-spd", "-y", "-bso0", "-bsp1"])
+        .arg(&partial)
+        .arg("--")
+        .args(&names)
+        .current_dir(root)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(std::fs::File::create(&log)?)
+        .spawn()
+        .map_err(|e| seven_zip_error(&e))?;
+
+    let reader = child.stdout.take().map(|mut stdout| {
+        std::thread::spawn(move || {
+            let mut buffer = [0u8; 4096];
+            let mut last = None;
+            while let Ok(count @ 1..) = stdout.read(&mut buffer) {
+                let percent = last_percent(&String::from_utf8_lossy(&buffer[..count]));
+                if percent.is_some() && percent != last {
+                    last = percent;
+                    on_percent(percent.unwrap_or(0));
+                }
+            }
+        })
+    });
+    let status = wait_or_cancel(&mut child, flags);
+    if let Some(reader) = reader {
+        let _ = reader.join();
+    }
+
+    // 7z also exits with an error when it had to skip a file.
+    if !status?.success() {
+        let errors = std::fs::read(&log).unwrap_or_default();
+        return Err(FmError::Other(format!(
+            "7z could not create the archive: {}",
+            String::from_utf8_lossy(&errors).trim()
+        )));
+    }
+    tempfile::TempPath::try_from_path(partial)?
+        .persist_noclobber(archive)
+        .map_err(|e| FmError::Io(e.error))
+}
+
+/// The last "42%" in 7z's progress output.
+fn last_percent(text: &str) -> Option<u8> {
+    let before = &text[..text.rfind('%')?];
+    let digits = before.rfind(|c: char| !c.is_ascii_digit()).map_or(0, |i| i + 1);
+    before[digits..].parse().ok().filter(|percent| *percent <= 100)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn flags(cancel: bool) -> OpFlags {
+        OpFlags {
+            cancel: AtomicBool::new(cancel),
+            pause: AtomicBool::new(false),
+        }
+    }
+
+    #[test]
+    fn reads_the_latest_percentage() {
+        assert_eq!(last_percent("  0%\u{8}\u{8}\u{8} 42% 3 + a.txt"), Some(42));
+        assert_eq!(last_percent("100%"), Some(100));
+        assert_eq!(last_percent("Scanning"), None);
+        assert_eq!(last_percent("odd%"), None);
+    }
+
+    #[test]
+    fn packs_literal_names_and_links_without_replacing_or_leaving_files() {
+        if Command::new("7z").stdout(Stdio::null()).status().is_err() {
+            eprintln!("7z is not installed; skipped");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("source");
+        std::fs::create_dir_all(source.join("folder")).unwrap();
+        let names = ["-dash", "@list", "a*b", "zażółć.txt"];
+        for name in names {
+            std::fs::write(source.join(name), name).unwrap();
+        }
+        std::fs::write(source.join("aXb"), "not selected").unwrap();
+        std::os::unix::fs::symlink("..", source.join("folder/up")).unwrap();
+        let selected: Vec<String> = names
+            .iter()
+            .chain(&["folder"])
+            .map(|name| source.join(name).to_string_lossy().into_owned())
+            .collect();
+
+        for file in ["out.zip", "out.7z"] {
+            let archive = dir.path().join(file);
+            pack(&selected, &archive, &flags(false), |_| {}).unwrap();
+
+            let unpacked = tempfile::tempdir().unwrap();
+            let status = Command::new("7z")
+                .args(["x", "-bso0"])
+                .arg(format!("-o{}", unpacked.path().display()))
+                .arg(&archive)
+                .status()
+                .unwrap();
+            assert!(status.success());
+            for name in names {
+                let content = std::fs::read_to_string(unpacked.path().join(name));
+                assert_eq!(content.unwrap(), name);
+            }
+            let link = std::fs::read_link(unpacked.path().join("folder/up")).unwrap();
+            assert_eq!(link, Path::new(".."));
+            assert_eq!(std::fs::read_dir(unpacked.path()).unwrap().count(), 5);
+
+            let before = std::fs::read(&archive).unwrap();
+            assert!(pack(&selected, &archive, &flags(false), |_| {}).is_err());
+            assert_eq!(std::fs::read(&archive).unwrap(), before);
+        }
+
+        let cancelled = dir.path().join("cancelled.zip");
+        assert!(pack(&selected, &cancelled, &flags(true), |_| {}).is_err());
+        let missing = [source.join("missing").to_string_lossy().into_owned()];
+        assert!(pack(&missing, &dir.path().join("missing.zip"), &flags(false), |_| {}).is_err());
+        assert!(pack(&selected, &dir.path().join("out.rar"), &flags(false), |_| {}).is_err());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 3);
+    }
 }

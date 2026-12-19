@@ -17,6 +17,7 @@ Right-click a file or folder to see:
 | Delete | F8 | Disabled on `..` |
 | New Folder | F7 | |
 | Properties | F9 | |
+| Create Archive… | | Local items only. Packs the selection into a new `.zip` or `.7z` in the same folder; needs `7z` installed |
 
 ## Empty Space Menu
 
