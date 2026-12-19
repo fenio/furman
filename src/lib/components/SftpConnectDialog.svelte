@@ -22,7 +22,7 @@
   let host = $state(init?.host ?? '');
   let port = $state(init?.port ?? 22);
   let username = $state(init?.username ?? '');
-  let authMethod = $state<'password' | 'key' | 'agent'>(init?.authMethod ?? 'password');
+  let authMethod = $state<'password' | 'key' | 'agent' | 'config'>(init?.authMethod ?? 'password');
   let password = $state('');
   let keyPath = $state(init?.keyPath ?? '');
   let keyPassphrase = $state('');
@@ -30,8 +30,12 @@
   let connecting = $state(false);
   let connectError = $state('');
 
+  const useConfig = $derived(authMethod === 'config');
+
   function canConnect(): boolean {
-    if (!host || !username) return false;
+    if (!host) return false;
+    if (useConfig) return true;
+    if (!username) return false;
     if (authMethod === 'password' && !password) return false;
     if (authMethod === 'key' && !keyPath) return false;
     return true;
@@ -44,8 +48,8 @@
     try {
       onConnect(
         host,
-        port,
-        username,
+        useConfig ? 22 : port,
+        useConfig ? '' : username,
         authMethod,
         authMethod === 'password' ? password : undefined,
         authMethod === 'key' ? keyPath : undefined,
@@ -69,8 +73,8 @@
           type: 'sftp',
           name,
           host,
-          port,
-          username,
+          port: useConfig ? 22 : port,
+          username: useConfig ? '' : username,
           authMethod,
           keyPath: authMethod === 'key' ? keyPath : undefined,
           agentSocket: authMethod === 'agent' && agentSocket ? agentSocket : undefined,
@@ -80,8 +84,8 @@
       }
       onConnect(
         host,
-        port,
-        username,
+        useConfig ? 22 : port,
+        useConfig ? '' : username,
         authMethod,
         authMethod === 'password' ? password : undefined,
         authMethod === 'key' ? keyPath : undefined,
@@ -102,8 +106,8 @@
         type: 'sftp',
         name,
         host,
-        port,
-        username,
+        port: useConfig ? 22 : port,
+        username: useConfig ? '' : username,
         authMethod,
         keyPath: authMethod === 'key' ? keyPath : undefined,
         agentSocket: authMethod === 'agent' && agentSocket ? agentSocket : undefined,
@@ -145,19 +149,23 @@
 
     <div class="field-row">
       <div class="field" style="flex:3">
-        <label for="sftp-host">Host</label>
-        <input id="sftp-host" type="text" bind:value={host} placeholder="example.com" />
+        <label for="sftp-host">{useConfig ? 'Host in ~/.ssh/config' : 'Host'}</label>
+        <input id="sftp-host" type="text" bind:value={host} placeholder={useConfig ? 'my-server' : 'example.com'} />
       </div>
-      <div class="field" style="flex:1">
-        <label for="sftp-port">Port</label>
-        <input id="sftp-port" type="number" bind:value={port} min="1" max="65535" />
-      </div>
+      {#if !useConfig}
+        <div class="field" style="flex:1">
+          <label for="sftp-port">Port</label>
+          <input id="sftp-port" type="number" bind:value={port} min="1" max="65535" />
+        </div>
+      {/if}
     </div>
 
-    <div class="field">
-      <label for="sftp-username">Username</label>
-      <input id="sftp-username" type="text" bind:value={username} placeholder="user" />
-    </div>
+    {#if !useConfig}
+      <div class="field">
+        <label for="sftp-username">Username</label>
+        <input id="sftp-username" type="text" bind:value={username} placeholder="user" />
+      </div>
+    {/if}
 
     <div class="field">
       <!-- svelte-ignore a11y_label_has_associated_control -->
@@ -174,6 +182,10 @@
         <label class="radio-label">
           <input type="radio" bind:group={authMethod} value="agent" />
           SSH Agent
+        </label>
+        <label class="radio-label">
+          <input type="radio" bind:group={authMethod} value="config" />
+          SSH Config
         </label>
       </div>
     </div>

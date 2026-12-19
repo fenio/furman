@@ -9,10 +9,13 @@ Press **Cmd+S** to open the Connection Manager, then click **SFTP** in the sideb
 - **Password** — stored securely in the system keychain
 - **SSH Key** — specify a path to a private key file (e.g. `~/.ssh/id_rsa`) with optional passphrase
 - **SSH Agent** — use keys loaded in your running SSH agent
+- **SSH Config** — enter a host name from `~/.ssh/config`; the address, port, user, keys, agent, `ProxyJump` and `ProxyCommand` all come from there
 
 Enter the host, port (default 22), and username, then click **Connect** or **Save & Connect** to store the profile for later use.
 
 Saved SFTP connections appear in the Connection Manager sidebar. Press **Cmd+S** again while connected to disconnect.
+
+SSH Config connections run the system `ssh`. It cannot ask questions from inside Furman, so `ssh your-host` must already log in from a terminal without asking for a password, passphrase or host key confirmation.
 
 ### Host key verification
 

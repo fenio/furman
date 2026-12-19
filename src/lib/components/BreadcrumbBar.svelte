@@ -46,7 +46,7 @@
       const prefix = `sftp://${sftpConnection.host}:${sftpConnection.port}`;
       const remotePath = path.startsWith(prefix) ? path.substring(prefix.length) : '/';
       const cleanRemote = remotePath.replace(/\/+$/, '') || '/';
-      const result: Segment[] = [{ label: `${sftpConnection.username}@${sftpConnection.host}`, path: prefix + '/' }];
+      const result: Segment[] = [{ label: sftpConnection.sshConfig ? sftpConnection.host : `${sftpConnection.username}@${sftpConnection.host}`, path: prefix + '/' }];
       if (cleanRemote !== '/') {
         const parts = cleanRemote.split('/').filter(Boolean);
         let accumulated = prefix;

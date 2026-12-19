@@ -135,7 +135,7 @@ export async function navigateSftpBookmark(bm: SftpBookmark) {
   try {
     const connectionId = `sftp-${Date.now()}`;
     await panel.connectSftp(
-      { connectionId, host: profile.host, port: profile.port, username: profile.username },
+      { connectionId, host: profile.host, port: profile.port, username: profile.username, sshConfig: profile.authMethod === 'config' },
       password,
       profile.keyPath,
     );
