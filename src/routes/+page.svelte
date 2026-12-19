@@ -18,6 +18,7 @@
   import TransferPanel from '#lib/components/TransferPanel.svelte';
   import { initLogging } from '#lib/services/log.js';
   import Viewer from '#lib/components/Viewer.svelte';
+  import TableViewer from '#lib/components/TableViewer.svelte';
   import Editor from '#lib/components/Editor.svelte';
   import ConnectionManager from '#lib/components/ConnectionManager.svelte';
   import SearchDialog from '#lib/components/SearchDialog.svelte';
@@ -302,11 +303,19 @@
 
   {#if appState.modal === 'viewer'}
     {#key appState.viewerPath}
-      <Viewer
-        path={appState.viewerPath}
-        mode={appState.viewerMode}
-        onClose={closeViewer}
-      />
+      {#if appState.viewerMode === 'table'}
+        <TableViewer
+          path={appState.viewerPath}
+          onClose={closeViewer}
+          onShowText={() => { appState.viewerMode = 'text'; }}
+        />
+      {:else}
+        <Viewer
+          path={appState.viewerPath}
+          mode={appState.viewerMode}
+          onClose={closeViewer}
+        />
+      {/if}
     {/key}
   {/if}
 

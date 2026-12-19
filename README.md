@@ -34,7 +34,7 @@
 - **[MCP server](docs/mcp-server.md)** — standalone binary exposing S3 and SFTP tools for AI agents via Model Context Protocol
 - **AI model inspector** — instant metadata for SafeTensors, GGUF, and ONNX files (architecture, parameters, quantization, tensors) — header-only, works on 70 GB+ models
 - **Archive browsing** — navigate inside zip, rar, and 7z as if they were directories, and pack files into new zip or 7z archives
-- **View, edit, search** — built-in viewer, editor, and file/content search
+- **View, edit, search** — built-in viewer, editor, and file/content search; CSV, Parquet and SQLite files open as sortable tables
 - **Drag & drop, quick filter, auto-refresh** — everything you'd expect from a modern file manager
 - **Dark & light themes** — follows your OS, or toggle with a shortcut
 - **[Preferences](docs/preferences.md)** — 20+ settings across General, Appearance, Network, and Terminal tabs

@@ -1,5 +1,5 @@
 import { invoke, Channel } from '@tauri-apps/api/core';
-import type { DirListing, DirListEvent, VolumeInfo, ProgressEvent, SearchEvent, SearchMode, SyncEvent, ScanLimits, GitRepoInfo, FileProperties, TransferCheckpoint, ModelMetadata, DiskUsageEvent } from '#lib/types/index.js';
+import type { DirListing, DirListEvent, VolumeInfo, ProgressEvent, SearchEvent, SearchMode, SyncEvent, ScanLimits, GitRepoInfo, FileProperties, TransferCheckpoint, ModelMetadata, TablePreview, DiskUsageEvent } from '#lib/types/index.js';
 
 export async function listArchive(
   archivePath: string,
@@ -297,6 +297,10 @@ export async function batchChmod(
   const channel = new Channel<ProgressEvent>();
   channel.onmessage = onProgress;
   return await invoke<string[]>('batch_chmod', { paths, mode, channel });
+}
+
+export async function previewTable(path: string, table?: string): Promise<TablePreview> {
+  return await invoke<TablePreview>('preview_table', { path, table });
 }
 
 export async function inspectModel(path: string): Promise<ModelMetadata> {

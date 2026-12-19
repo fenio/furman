@@ -46,7 +46,7 @@ function showViewer(filePath: string, ext: string | null, temporary = false) {
     cleanupTempPath(previousTempPath).catch(() => {});
   }
   const lower = (ext ?? '').toLowerCase();
-  appState.viewerMode = imageExtensions.has(lower) ? 'image' : 'text';
+  appState.viewerMode = imageExtensions.has(lower) ? 'image' : tableExtensions.has(lower) ? 'table' : 'text';
   appState.viewerPath = filePath;
   appState.viewerTempPath = temporary ? filePath : '';
   appState.modal = 'viewer';
@@ -71,6 +71,7 @@ export function closeEditor() {
 // ── Extension constants ─────────────────────────────────────────────────────
 
 export const imageExtensions = new Set(['png', 'jpg', 'jpeg', 'gif', 'bmp', 'svg', 'webp', 'ico']);
+export const tableExtensions = new Set(['csv', 'tsv', 'parquet', 'sqlite', 'sqlite3', 'db', 'db3']);
 export const archiveExtensions = new Set(['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz', 'zst']);
 export const systemOpenExtensions = new Set([
   'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
