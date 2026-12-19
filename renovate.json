@@ -6,16 +6,6 @@
       "description": "Hold TypeScript below v7 until svelte-check and typescript-eslint support the native rewrite",
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<7"
-    },
-    {
-      "description": "Hold Tauri below 2.13 (npm and Rust must match) until tauri-plugin-drag moves off GTK 0.18; also drop the ~2.12 ranges in package.json then",
-      "matchPackageNames": ["@tauri-apps/api", "@tauri-apps/cli", "tauri"],
-      "allowedVersions": "<2.13"
-    },
-    {
-      "description": "tauri-build 2.8 belongs to Tauri 2.13",
-      "matchPackageNames": ["tauri-build"],
-      "allowedVersions": "<2.8"
     }
   ],
   "lockFileMaintenance": {
