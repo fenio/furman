@@ -232,7 +232,7 @@ const GIT_STATUS_THRESHOLD: usize = 10_000;
 ///
 /// If `path` is empty the user's home directory is used.
 /// Entries are sorted directories-first, then alphabetically (case-insensitive).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_directory(path: String, show_hidden: bool) -> Result<DirListing, FmError> {
     let dir: PathBuf = if path.is_empty() {
         dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
@@ -455,7 +455,7 @@ pub fn create_directory(path: String) -> Result<(), FmError> {
 }
 
 /// Recursively calculate the total size of a directory.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_directory_size(path: String) -> Result<u64, FmError> {
     let p = PathBuf::from(&path);
     if !p.exists() {

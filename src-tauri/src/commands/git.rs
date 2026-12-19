@@ -69,7 +69,7 @@ pub struct GitRepoInfo {
     pub dirty: bool,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_repo_info(path: String) -> Result<Option<GitRepoInfo>, FmError> {
     // Check if inside a git work tree
     let check = browsing_git()
@@ -142,7 +142,7 @@ pub fn git_repo_info(path: String) -> Result<Option<GitRepoInfo>, FmError> {
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_pull(path: String) -> Result<String, FmError> {
     let output = Command::new("git")
         .args(["-C", &path, "pull"])
@@ -159,7 +159,7 @@ pub fn git_pull(path: String) -> Result<String, FmError> {
     Ok(format!("{stdout}{stderr}"))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_list_branches(path: String) -> Result<Vec<String>, FmError> {
     let output = browsing_git()
         .args(["-C", &path, "branch", "--format=%(refname:short)"])
@@ -181,7 +181,7 @@ pub fn git_list_branches(path: String) -> Result<Vec<String>, FmError> {
     Ok(branches)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_checkout(path: String, branch: String) -> Result<String, FmError> {
     let output = Command::new("git")
         .args(["-C", &path, "checkout", &branch])
