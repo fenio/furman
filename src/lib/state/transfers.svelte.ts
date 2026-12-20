@@ -35,6 +35,7 @@ export interface Transfer {
   archiveInternalPaths?: string[];
   /** File to create in `destination`, for type 'archive'. */
   archiveName?: string;
+  archiveLevel?: number;
   encryptionPassword?: string;
   encryptionConfig?: EncryptionConfig;
   checkpoint?: TransferCheckpoint | null;
@@ -369,9 +370,9 @@ class TransfersState {
       let result: TransferCheckpoint | null | undefined;
 
       if (t.type === 'extract' && t.archivePath && t.archiveInternalPaths) {
-        await extractArchive(t.id, t.archivePath, t.archiveInternalPaths, t.destination, onProgress);
+        await extractArchive(t.id, t.archivePath, t.archiveInternalPaths, t.destination, t.encryptionPassword, onProgress);
       } else if (t.type === 'archive') {
-        await createArchive(t.id, t.sources, `${t.destination.replace(/\/+$/, '')}/${t.archiveName}`, onProgress);
+        await createArchive(t.id, t.sources, `${t.destination.replace(/\/+$/, '')}/${t.archiveName}`, t.archiveLevel ?? 5, t.encryptionPassword, onProgress);
       } else if (t.type === 'copy' || t.type === 'move') {
         result = await this.dispatchCopyMove(t, onProgress);
       } else if (t.type === 'delete') {

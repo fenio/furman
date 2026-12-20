@@ -2,7 +2,7 @@ use crate::commands::file::FileOpState;
 use crate::local::{self, OpFlags};
 use crate::models::{DirListing, FileEntry, FmError, ProgressEvent};
 use std::collections::HashSet;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,6 +15,72 @@ struct RawEntry {
     size: u64,
     is_dir: bool,
     modified: i64, // epoch ms
+    encrypted: bool,
+}
+
+/// The frontend asks for a password when it sees this text.
+const PASSWORD_ERROR: &str = "Archive password is missing or wrong";
+
+/// Answer 7z's password question. Passing it as an argument would show it to every
+/// process on the computer. It is sent twice because 7z may ask to repeat it, and
+/// an empty answer keeps 7z from waiting when there is no password.
+fn send_password(child: &mut Child, password: Option<&str>) {
+    if let Some(mut stdin) = child.stdin.take() {
+        let password = password.unwrap_or_default();
+        // 7z may finish without reading it.
+        let _ = stdin.write_all(format!("{password}\n{password}\n").as_bytes());
+    }
+}
+
+fn run_7z(args: &[&str], password: Option<&str>) -> Result<std::process::Output, FmError> {
+    let mut child = Command::new("7z")
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| seven_zip_error(&e))?;
+    send_password(&mut child, password);
+    let output = child.wait_with_output()?;
+    if output.status.success() {
+        return Ok(output);
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    Err(FmError::Other(if stderr.contains("Wrong password") {
+        PASSWORD_ERROR.into()
+    } else {
+        format!("7z failed: {stderr}")
+    }))
+}
+
+/// Check that `password` opens the selected entries. Must run before extracting over
+/// existing files, because 7z empties them when the password is wrong.
+#[tauri::command(async)]
+pub fn check_archive_password(
+    archive_path: String,
+    internal_paths: Vec<String>,
+    password: Option<String>,
+) -> Result<(), FmError> {
+    let password = password.as_deref();
+    let entries = list_7z_cli(&archive_path, password)?;
+    let selected = |path: &str| {
+        internal_paths.iter().any(|selected| {
+            path.strip_prefix(selected.trim_end_matches('/'))
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+    };
+    // shortcut: tests one file, test all of them if archives with several passwords matter
+    let Some(entry) = entries
+        .iter()
+        .filter(|entry| entry.encrypted && entry.size > 0 && selected(&entry.full_path))
+        .min_by_key(|entry| entry.size)
+    else {
+        return Ok(());
+    };
+    if password.is_none() {
+        return Err(FmError::Other(PASSWORD_ERROR.into()));
+    }
+    run_7z(&["t", "-spd", "--", &archive_path, &entry.full_path], password).map(|_| ())
 }
 
 /// List the contents of an archive at a given internal path.
@@ -22,13 +88,17 @@ struct RawEntry {
 /// Uses the `7z` CLI tool to list archive contents.
 /// Supports ZIP, 7Z, RAR, TAR, GZ, and any other format 7z supports.
 #[tauri::command(async)]
-pub fn list_archive(archive_path: String, internal_path: String) -> Result<DirListing, FmError> {
+pub fn list_archive(
+    archive_path: String,
+    internal_path: String,
+    password: Option<String>,
+) -> Result<DirListing, FmError> {
     let fs_path = Path::new(&archive_path);
     if !fs_path.exists() {
         return Err(FmError::NotFound(archive_path.clone()));
     }
 
-    let raw_entries = list_7z_cli(&archive_path)?;
+    let raw_entries = list_7z_cli(&archive_path, password.as_deref())?;
 
     let prefix = internal_path.trim_matches('/').to_string();
 
@@ -50,17 +120,8 @@ fn seven_zip_error(e: &std::io::Error) -> FmError {
 /// Run `7z l -slt <archive>` and parse the technical listing output.
 ///
 /// The -slt flag produces a machine-readable format with key = value pairs per entry.
-fn list_7z_cli(archive_path: &str) -> Result<Vec<RawEntry>, FmError> {
-    let output = Command::new("7z")
-        .args(["l", "-slt", archive_path])
-        .output()
-        .map_err(|e| seven_zip_error(&e))?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(FmError::Other(format!("7z failed: {stderr}")));
-    }
-
+fn list_7z_cli(archive_path: &str, password: Option<&str>) -> Result<Vec<RawEntry>, FmError> {
+    let output = run_7z(&["l", "-slt", archive_path], password)?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     parse_7z_slt(&stdout)
 }
@@ -75,6 +136,7 @@ fn parse_7z_slt(output: &str) -> Result<Vec<RawEntry>, FmError> {
     let mut current_size: u64 = 0;
     let mut current_is_dir = false;
     let mut current_modified: i64 = 0;
+    let mut current_encrypted = false;
     let mut in_entry = false;
 
     for line in output.lines() {
@@ -90,6 +152,7 @@ fn parse_7z_slt(output: &str) -> Result<Vec<RawEntry>, FmError> {
                             size: current_size,
                             is_dir: current_is_dir,
                             modified: current_modified,
+                            encrypted: current_encrypted,
                         });
                     }
                 }
@@ -97,6 +160,7 @@ fn parse_7z_slt(output: &str) -> Result<Vec<RawEntry>, FmError> {
                 current_size = 0;
                 current_is_dir = false;
                 current_modified = 0;
+                current_encrypted = false;
             }
             continue;
         }
@@ -119,6 +183,9 @@ fn parse_7z_slt(output: &str) -> Result<Vec<RawEntry>, FmError> {
                 "Modified" => {
                     current_modified = parse_7z_datetime(value);
                 }
+                "Encrypted" => {
+                    current_encrypted = value == "+";
+                }
                 _ => {}
             }
         }
@@ -133,6 +200,7 @@ fn parse_7z_slt(output: &str) -> Result<Vec<RawEntry>, FmError> {
                     size: current_size,
                     is_dir: current_is_dir,
                     modified: current_modified,
+                    encrypted: current_encrypted,
                 });
             }
         }
@@ -326,6 +394,7 @@ fn build_listing(
 pub fn extract_archive_to_temp(
     archive_path: String,
     internal_path: String,
+    password: Option<String>,
 ) -> Result<String, FmError> {
     let fs_path = Path::new(&archive_path);
     if !fs_path.exists() {
@@ -335,26 +404,11 @@ pub fn extract_archive_to_temp(
     let safe_internal_path = crate::commands::temp::safe_relative_path(&internal_path)?;
     let tmp_dir = crate::commands::temp::create_temp_dir_path("archive")?;
 
-    let output = Command::new("7z")
-        .args([
-            "x",
-            &archive_path,
-            &format!("-o{}", tmp_dir.display()),
-            "-y",
-            "-spd",
-            "--",
-            &internal_path,
-        ])
-        .output()
-        .map_err(|e| {
-            let _ = std::fs::remove_dir_all(&tmp_dir);
-            seven_zip_error(&e)
-        })?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
+    let target = format!("-o{}", tmp_dir.display());
+    let args = ["x", &archive_path, &target, "-y", "-spd", "--", &internal_path];
+    if let Err(error) = run_7z(&args, password.as_deref()) {
         let _ = std::fs::remove_dir_all(&tmp_dir);
-        return Err(FmError::Other(format!("7z extract failed: {stderr}")));
+        return Err(error);
     }
 
     let extracted = tmp_dir.join(safe_internal_path);
@@ -401,6 +455,7 @@ pub fn extract_archive(
     archive_path: String,
     internal_paths: Vec<String>,
     destination: String,
+    password: Option<String>,
     channel: Channel<ProgressEvent>,
     state: tauri::State<'_, FileOpState>,
 ) -> Result<(), FmError> {
@@ -443,8 +498,10 @@ pub fn extract_archive(
 
     let mut child = Command::new("7z")
         .args(&args)
+        .stdin(Stdio::piped())
         .spawn()
         .map_err(|e| seven_zip_error(&e))?;
+    send_password(&mut child, password.as_deref());
 
     {
         let mut map = match state.0.lock() {
@@ -509,6 +566,8 @@ pub fn create_archive(
     id: String,
     sources: Vec<String>,
     archive_path: String,
+    level: u8,
+    password: Option<String>,
     channel: Channel<ProgressEvent>,
     state: tauri::State<'_, FileOpState>,
 ) -> Result<(), FmError> {
@@ -525,7 +584,7 @@ pub fn create_archive(
     let bytes_total = sources.iter().map(|s| local::total_bytes(Path::new(s))).sum::<u64>();
     let files_total = sources.len() as u32;
     let progress_id = id.clone();
-    let result = pack(&sources, Path::new(&archive_path), &flags, move |percent| {
+    let result = pack(&sources, Path::new(&archive_path), level, password.as_deref(), &flags, move |percent| {
         let _ = channel.send(ProgressEvent {
             id: progress_id.clone(),
             bytes_done: (bytes_total as f64 * f64::from(percent) / 100.0) as u64,
@@ -545,6 +604,8 @@ pub fn create_archive(
 fn pack(
     sources: &[String],
     archive: &Path,
+    level: u8,
+    password: Option<&str>,
     flags: &OpFlags,
     on_percent: impl Fn(u8) + Send + 'static,
 ) -> Result<(), FmError> {
@@ -552,6 +613,23 @@ fn pack(
         Some("zip") => "-tzip",
         Some("7z") => "-t7z",
         _ => return Err(FmError::Other("Archive name must end in .zip or .7z".into())),
+    };
+    if level > 9 {
+        return Err(FmError::Other("Invalid compression level".into()));
+    }
+    let protection: &[&str] = match password {
+        None => &[],
+        Some(p) if p.is_empty() || p.contains(['\n', '\r', '\0']) => {
+            return Err(FmError::Other("Invalid archive password".into()));
+        }
+        Some(p) if format == "-tzip" && !p.chars().all(|c| matches!(c, ' '..='~')) => {
+            return Err(FmError::Other(
+                "Zip passwords can use only unaccented letters, digits and symbols".into(),
+            ));
+        }
+        Some(_) if format == "-tzip" => &["-p", "-mem=AES256"],
+        // Also hides the file names.
+        Some(_) => &["-p", "-mhe=on"],
     };
     if std::fs::symlink_metadata(archive).is_ok() {
         return Err(FmError::AlreadyExists(archive.to_string_lossy().into_owned()));
@@ -583,15 +661,18 @@ fn pack(
     let mut child = Command::new("7z")
         // -snl stores links as links, -spd takes names literally, -bsp1 prints percentages.
         .args(["a", format, "-snl", "-spd", "-y", "-bso0", "-bsp1"])
+        .arg(format!("-mx={level}"))
+        .args(protection)
         .arg(&partial)
         .arg("--")
         .args(&names)
         .current_dir(root)
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(std::fs::File::create(&log)?)
         .spawn()
         .map_err(|e| seven_zip_error(&e))?;
+    send_password(&mut child, password);
 
     let reader = child.stdout.take().map(|mut stdout| {
         std::thread::spawn(move || {
@@ -674,7 +755,7 @@ mod tests {
 
         for file in ["out.zip", "out.7z"] {
             let archive = dir.path().join(file);
-            pack(&selected, &archive, &flags(false), |_| {}).unwrap();
+            pack(&selected, &archive, 5, None, &flags(false), |_| {}).unwrap();
 
             let unpacked = tempfile::tempdir().unwrap();
             let output = Command::new("7z")
@@ -693,15 +774,69 @@ mod tests {
             assert_eq!(std::fs::read_dir(unpacked.path()).unwrap().count(), 5);
 
             let before = std::fs::read(&archive).unwrap();
-            assert!(pack(&selected, &archive, &flags(false), |_| {}).is_err());
+            assert!(pack(&selected, &archive, 5, None, &flags(false), |_| {}).is_err());
             assert_eq!(std::fs::read(&archive).unwrap(), before);
         }
 
         let cancelled = dir.path().join("cancelled.zip");
-        assert!(pack(&selected, &cancelled, &flags(true), |_| {}).is_err());
+        assert!(pack(&selected, &cancelled, 5, None, &flags(true), |_| {}).is_err());
         let missing = [source.join("missing").to_string_lossy().into_owned()];
-        assert!(pack(&missing, &dir.path().join("missing.zip"), &flags(false), |_| {}).is_err());
-        assert!(pack(&selected, &dir.path().join("out.rar"), &flags(false), |_| {}).is_err());
+        assert!(pack(&missing, &dir.path().join("missing.zip"), 5, None, &flags(false), |_| {}).is_err());
+        assert!(pack(&selected, &dir.path().join("out.rar"), 5, None, &flags(false), |_| {}).is_err());
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 3);
+    }
+
+    #[test]
+    fn passwords_protect_archives_and_are_checked_before_extracting() {
+        if Command::new("7z").stdout(Stdio::null()).status().is_err() {
+            eprintln!("7z is not installed; skipped");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("secret.txt");
+        std::fs::write(&source, "text ".repeat(2000)).unwrap();
+        let sources = [source.to_string_lossy().into_owned()];
+        let file = |name: &str| dir.path().join(name);
+        let text = |path: &Path| path.to_string_lossy().into_owned();
+        let is_password_error = |result: Result<(), FmError>| {
+            assert_eq!(result.unwrap_err().to_string(), PASSWORD_ERROR);
+        };
+
+        for (name, password) in [("a.zip", " p\"a ss "), ("a.7z", " zażółć \"x ")] {
+            let archive = file(name);
+            pack(&sources, &archive, 9, Some(password), &flags(false), |_| {}).unwrap();
+            let check = |password: Option<&str>| {
+                check_archive_password(
+                    text(&archive),
+                    vec!["secret.txt".into()],
+                    password.map(Into::into),
+                )
+            };
+            check(Some(password)).unwrap();
+            is_password_error(check(Some("wrong")));
+            is_password_error(check(Some(password.trim())));
+            is_password_error(check(None));
+
+            let open = |password: &str| {
+                extract_archive_to_temp(text(&archive), "secret.txt".into(), Some(password.into()))
+            };
+            let opened = open(password).unwrap();
+            assert_eq!(std::fs::read(&opened).unwrap(), std::fs::read(&source).unwrap());
+            let _ = std::fs::remove_dir_all(Path::new(&opened).parent().unwrap());
+            is_password_error(open("wrong").map(|_| ()));
+        }
+        // A 7z file hides names; a zip cannot.
+        assert!(list_7z_cli(&text(&file("a.7z")), None).is_err());
+        assert_eq!(list_7z_cli(&text(&file("a.zip")), None).unwrap().len(), 1);
+
+        for (name, password) in [("b.zip", "zażółć"), ("b.zip", ""), ("b.7z", "two\nlines")] {
+            assert!(pack(&sources, &file(name), 5, Some(password), &flags(false), |_| {}).is_err());
+        }
+
+        pack(&sources, &file("stored.zip"), 0, None, &flags(false), |_| {}).unwrap();
+        pack(&sources, &file("small.zip"), 9, None, &flags(false), |_| {}).unwrap();
+        let size = |name| file(name).metadata().unwrap().len();
+        assert!(size("stored.zip") > 10_000 && size("small.zip") < 1_000);
+        check_archive_password(text(&file("small.zip")), vec!["secret.txt".into()], None).unwrap();
     }
 }

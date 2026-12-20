@@ -2,6 +2,7 @@
 import type { FileEntry, SortField, SortDirection, ViewMode, PanelBackend, S3ConnectionInfo, SftpConnectionInfo, ArchiveInfo, GitRepoInfo, DirListEvent } from '#lib/types/index.js';
 import { SvelteSet } from 'svelte/reactivity';
 import { errorText } from '#lib/utils/error-report.js';
+import { archivePasswordPrompt, isArchivePasswordError } from '#lib/utils/archive.js';
 import { sortEntries } from '#lib/utils/sort.js';
 import { listDirectory, listDirectoryStreamed, listArchive, watchDirectory, unwatchDirectory, getGitRepoInfo, getDirectorySize, cleanupTempPath } from '#lib/services/tauri.js';
 import { s3Connect, s3Disconnect, s3ListObjectsPage, s3IsObjectEncrypted } from '#lib/services/s3.js';
@@ -284,7 +285,7 @@ export class PanelData {
       if (this.backend === 'archive' && this.archiveInfo) {
         // Parse internal path from archive://path#internal
         const internalPath = parseArchiveInternalPath(path);
-        listing = await listArchive(this.archiveInfo.archivePath, internalPath);
+        listing = await listArchive(this.archiveInfo.archivePath, internalPath, this.archiveInfo.password);
         this.archiveInfo.internalPath = internalPath;
       } else if (this.backend === 'sftp' && this.sftpConnection) {
         listing = await sftpListObjects(this.sftpConnection.connectionId, path);
@@ -308,6 +309,12 @@ export class PanelData {
       }
       this.selectionAnchor = this.cursorIndex;
     } catch (err: unknown) {
+      const archive = this.backend === 'archive' ? this.archiveInfo : null;
+      if (archive && isArchivePasswordError(err)) {
+        this.navigatingHistory = false;
+        this.askArchivePassword(archive, path, focusName);
+        return;
+      }
       this.error = errorText(err);
     } finally {
       this.loading = false;
@@ -509,6 +516,18 @@ export class PanelData {
       temporaryPath: remoteOrigin ? archivePath : undefined,
     };
     await this.loadDirectory(`archive://${archivePath}#`);
+  }
+
+  private askArchivePassword(archive: ArchiveInfo, path: string, focusName?: string) {
+    appState.showInput(archivePasswordPrompt(archive), '', (password) => {
+      appState.closeModal();
+      if (this.archiveInfo !== archive) return;
+      archive.password = password;
+      void this.loadDirectory(path, focusName);
+    }, 'password', () => {
+      if (this.archiveInfo !== archive) return;
+      void this.exitArchive(archive.archivePath.replace(/\/[^/]+$/, '') || '/');
+    });
   }
 
   private async exitArchive(realPath: string, focusName?: string) {

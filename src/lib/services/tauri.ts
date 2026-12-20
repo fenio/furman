@@ -3,16 +3,18 @@ import type { DirListing, DirListEvent, VolumeInfo, ProgressEvent, SearchEvent, 
 
 export async function listArchive(
   archivePath: string,
-  internalPath: string
+  internalPath: string,
+  password?: string
 ): Promise<DirListing> {
-  return await invoke<DirListing>('list_archive', { archivePath, internalPath });
+  return await invoke<DirListing>('list_archive', { archivePath, internalPath, password });
 }
 
 export async function extractArchiveToTemp(
   archivePath: string,
-  internalPath: string
+  internalPath: string,
+  password?: string
 ): Promise<string> {
-  return await invoke<string>('extract_archive_to_temp', { archivePath, internalPath });
+  return await invoke<string>('extract_archive_to_temp', { archivePath, internalPath, password });
 }
 
 export async function extractArchive(
@@ -20,22 +22,33 @@ export async function extractArchive(
   archivePath: string,
   internalPaths: string[],
   destination: string,
+  password: string | undefined,
   onProgress: (e: ProgressEvent) => void
 ): Promise<void> {
   const channel = new Channel<ProgressEvent>();
   channel.onmessage = onProgress;
-  await invoke('extract_archive', { id, archivePath, internalPaths, destination, channel });
+  await invoke('extract_archive', { id, archivePath, internalPaths, destination, password, channel });
+}
+
+export async function checkArchivePassword(
+  archivePath: string,
+  internalPaths: string[],
+  password?: string
+): Promise<void> {
+  await invoke('check_archive_password', { archivePath, internalPaths, password });
 }
 
 export async function createArchive(
   id: string,
   sources: string[],
   archivePath: string,
+  level: number,
+  password: string | undefined,
   onProgress: (e: ProgressEvent) => void
 ): Promise<void> {
   const channel = new Channel<ProgressEvent>();
   channel.onmessage = onProgress;
-  await invoke('create_archive', { id, sources, archivePath, channel });
+  await invoke('create_archive', { id, sources, archivePath, level, password, channel });
 }
 
 export async function listDirectory(

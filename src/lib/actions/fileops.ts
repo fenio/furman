@@ -5,9 +5,11 @@ import { operationsState } from '#lib/state/operations.svelte.js';
 import { transfersState } from '#lib/state/transfers.svelte.js';
 import { connectionsState } from '#lib/state/connections.svelte.js';
 import { clipboardState } from '#lib/state/clipboard.svelte.js';
-import { checkConflicts, deleteFilesUndoable, renameFile, createDirectory } from '#lib/services/tauri.js';
+import { checkArchivePassword, checkConflicts, deleteFilesUndoable, renameFile, createDirectory } from '#lib/services/tauri.js';
 import { s3RenameObject, s3CreateFolder, s3IsObjectEncrypted, type EncryptionConfig } from '#lib/services/s3.js';
 import { sftpRename, sftpCreateFolder } from '#lib/services/sftp.js';
+import { archiveFileName, archivePasswordPrompt, isArchivePasswordError } from '#lib/utils/archive.js';
+import type { ArchiveInfo } from '#lib/types/index.js';
 import { error } from '#lib/services/log.js';
 import { requestGuardedWrite } from '#lib/state/guarded-writes.svelte.js';
 
@@ -65,6 +67,32 @@ export function promptEncryptionPassword(
     appState.closeModal();
     if (pw) callback(pw);
   }, 'password');
+}
+
+export function askArchivePassword(archive: ArchiveInfo, retry: () => void) {
+  promptEncryptionPassword((password) => {
+    archive.password = password;
+    retry();
+  }, archivePasswordPrompt(archive));
+}
+
+/** Run `extract` once the archive's password, if it has one, is known to be right. */
+async function withArchivePassword(archive: ArchiveInfo, internalPaths: string[], extract: () => void) {
+  statusState.setMessage('Checking archive...');
+  try {
+    await checkArchivePassword(archive.archivePath, internalPaths, archive.password);
+  } catch (err: unknown) {
+    if (isArchivePasswordError(err)) {
+      askArchivePassword(archive, () => void withArchivePassword(archive, internalPaths, extract));
+    } else {
+      error(String(err));
+      appState.showAlert('Extract failed: ' + String(err));
+    }
+    return;
+  } finally {
+    statusState.setMessage('');
+  }
+  extract();
 }
 
 // ── Conflict checking ───────────────────────────────────────────────────────
@@ -142,21 +170,22 @@ export function executeCopy(
   }
 
   if (srcBackend === 'archive' && destBackend === 'local') {
-    const archivePath = active.archiveInfo!.archivePath;
+    const archive = active.archiveInfo!;
     const internalPaths = sources.map((s) => {
       const hashIdx = s.indexOf('#');
       return hashIdx >= 0 ? s.substring(hashIdx + 1) : s;
     });
-    transfersState.enqueue({
+    void withArchivePassword(archive, internalPaths, () => transfersState.enqueue({
       id: opId,
       type: transferType,
       sources,
       destination: dest,
       srcBackend,
       destBackend,
-      archivePath,
+      archivePath: archive.archivePath,
       archiveInternalPaths: internalPaths,
-    });
+      encryptionPassword: archive.password,
+    }));
   } else {
     transfersState.enqueue({
       id: opId,
@@ -412,19 +441,14 @@ export function handleCreateArchive() {
   const baseName = (path: string) => path.replace(/\/+$/, '').split('/').pop() || 'archive';
   const suggestion = `${baseName(sources.length === 1 ? sources[0] : folder)}.zip`;
 
-  appState.showInput('Create archive (.zip or .7z):', suggestion, async (input) => {
+  appState.showCreateArchive(suggestion, async ({ fileName, level, password }) => {
+    const archiveName = archiveFileName(fileName);
+    try {
+      if ((await checkConflicts([archiveName], folder || '/')).length > 0) return `"${archiveName}" already exists.`;
+    } catch (err: unknown) {
+      return String(err);
+    }
     appState.closeModal();
-    const typed = input.trim();
-    if (!typed) return;
-    if (typed.includes('/')) {
-      appState.showAlert('Enter a file name without "/".');
-      return;
-    }
-    const archiveName = /\.(zip|7z)$/.test(typed) ? typed : `${typed}.zip`;
-    if ((await checkConflicts([archiveName], active.path)).length > 0) {
-      appState.showAlert(`"${archiveName}" already exists.`);
-      return;
-    }
     transfersState.enqueue({
       id: 'archive-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       type: 'archive',
@@ -433,7 +457,10 @@ export function handleCreateArchive() {
       srcBackend: 'local',
       destBackend: 'local',
       archiveName,
+      archiveLevel: level,
+      encryptionPassword: password,
     });
+    return null;
   });
 }
 

@@ -431,6 +431,7 @@ pub fn run() {
             commands::archive::list_archive,
             commands::archive::extract_archive,
             commands::archive::create_archive,
+            commands::archive::check_archive_password,
             commands::archive::extract_archive_to_temp,
             // search commands
             commands::search::search_files,

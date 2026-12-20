@@ -1,4 +1,4 @@
-import type { ModalType, ViewerMode, PanelBackend, S3ProviderCapabilities, S3ConnectionInfo, SftpConnectionInfo, S3Profile, SortField, SortDirection, ArchiveInfo, FileEntry, ColumnId } from '#lib/types/index.js';
+import type { ModalType, ViewerMode, PanelBackend, S3ProviderCapabilities, S3ConnectionInfo, SftpConnectionInfo, S3Profile, SortField, SortDirection, ArchiveInfo, ArchiveOptions, FileEntry, ColumnId } from '#lib/types/index.js';
 import { DEFAULT_VISIBLE_COLUMNS } from '#lib/utils/columns.js';
 import type { Theme } from '@tauri-apps/api/window';
 import { saveConfig, type Config } from '#lib/services/config.js';
@@ -46,6 +46,9 @@ class AppState {
   inputValue = $state('');
   inputCallback = $state<((value: string) => void) | null>(null);
   inputType = $state<'text' | 'password'>('text');
+  inputCancelCallback = $state<(() => void) | null>(null);
+  archiveFileName = $state('');
+  archiveCallback = $state<((options: ArchiveOptions) => Promise<string | null>) | null>(null);
   iconSize = $state(48);
   startupSound = $state(true);
   showHidden = $state(false);
@@ -297,12 +300,20 @@ class AppState {
     this.modal = 'confirm';
   }
 
-  showInput(prompt: string, defaultValue: string, callback: (value: string) => void, type: 'text' | 'password' = 'text') {
+  showInput(prompt: string, defaultValue: string, callback: (value: string) => void, type: 'text' | 'password' = 'text', onCancel: (() => void) | null = null) {
     this.inputPrompt = prompt;
     this.inputValue = defaultValue;
     this.inputCallback = callback;
     this.inputType = type;
+    this.inputCancelCallback = onCancel;
     this.modal = 'input';
+  }
+
+  /** `callback` returns a message to show in the dialog, or null when done. */
+  showCreateArchive(fileName: string, callback: (options: ArchiveOptions) => Promise<string | null>) {
+    this.archiveFileName = fileName;
+    this.archiveCallback = callback;
+    this.modal = 'create-archive';
   }
 
   showConnect(callback: S3ConnectCallback) {
@@ -512,6 +523,9 @@ class AppState {
     this.inputValue = '';
     this.inputCallback = null;
     this.inputType = 'text';
+    this.inputCancelCallback = null;
+    this.archiveFileName = '';
+    this.archiveCallback = null;
     this.connectCallback = null;
     this.connectionManagerInitialData = undefined;
     this.diskUsagePath = '';
