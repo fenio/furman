@@ -67,6 +67,11 @@ aws-smithy-types = "1"
 zeroize = "1"
 tempfile = "3"
 
+# Table previews
+csv = "1"
+rusqlite = { version = "0.44", default-features = false, features = ["bundled", "column_decltype", "hooks"] }
+parquet = { version = "60", default-features = false, features = ["brotli", "flate2-zlib-rs", "lz4", "snap", "zstd"] }
+
 # MCP server (optional)
 rmcp = { version = "3.0", features = ["server", "transport-io", "macros"], optional = true }
 schemars = { version = "1", optional = true }

@@ -12,6 +12,7 @@ pub mod oidc;
 pub mod s3;
 mod search_matcher;
 pub mod sftp;
+mod table_preview;
 
 use commands::disk_usage::DiskUsageState;
 use commands::file::FileOpState;
@@ -451,6 +452,7 @@ pub fn run() {
             commands::git::git_checkout,
             // model inspector
             commands::model::inspect_model,
+            table_preview::preview_table,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

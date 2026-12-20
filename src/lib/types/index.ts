@@ -61,7 +61,7 @@ export type ColumnId = 'name' | 'size' | 'modified' | 'extension' | 'permissions
 export type SortField = 'name' | 'size' | 'modified' | 'extension' | 'storage_class';
 export type SortDirection = 'asc' | 'desc';
 export type ViewMode = 'list' | 'icon' | 'column';
-export type ViewerMode = 'text' | 'image' | 'hex';
+export type ViewerMode = 'text' | 'image' | 'hex' | 'table';
 export type ModalType =
   | 'none'
   | 'confirm'
@@ -454,6 +454,17 @@ export interface TensorInfo {
   shape: number[];
   size_bytes: number;
   param_count: number;
+}
+
+export interface TablePreview {
+  /** Tables and views in a database; empty for single-table files. */
+  tables: string[];
+  table: string | null;
+  columns: { name: string; kind: string }[];
+  rows: (string | null)[][];
+  /** Null when unknown. */
+  total_rows: number | null;
+  truncated: boolean;
 }
 
 export interface ModelMetadata {
