@@ -27,6 +27,17 @@ export async function extractArchive(
   await invoke('extract_archive', { id, archivePath, internalPaths, destination, channel });
 }
 
+export async function createArchive(
+  id: string,
+  sources: string[],
+  archivePath: string,
+  onProgress: (e: ProgressEvent) => void
+): Promise<void> {
+  const channel = new Channel<ProgressEvent>();
+  channel.onmessage = onProgress;
+  await invoke('create_archive', { id, sources, archivePath, channel });
+}
+
 export async function listDirectory(
   path: string,
   showHidden: boolean

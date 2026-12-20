@@ -32,7 +32,7 @@ fixture.move = async (id, sources, dest) => {
 const operations = load('operations', {});
 const { operationsState } = await import(operations);
 const { transfersState } = await import(load('transfers', {
-  '#lib/services/tauri.js': data(`const f=globalThis.__moveUndo;export const checkConflicts=(...a)=>f.conflicts(...a);export const moveFiles=(...a)=>f.move(...a);` + ['cancelFileOperation', 'pauseFileOperation', 'copyFiles', 'deleteFiles', 'extractArchive', 'createTempDir', 'cleanupTempPath'].map(n => `export const ${n}=async()=>null;`).join('')),
+  '#lib/services/tauri.js': data(`const f=globalThis.__moveUndo;export const checkConflicts=(...a)=>f.conflicts(...a);export const moveFiles=(...a)=>f.move(...a);export const createArchive=async(id,sources,path)=>{f.archived=[sources,path];};` + ['cancelFileOperation', 'pauseFileOperation', 'copyFiles', 'deleteFiles', 'extractArchive', 'createTempDir', 'cleanupTempPath'].map(n => `export const ${n}=async()=>null;`).join('')),
   '#lib/services/s3.js': noops('s3Download s3Upload s3CopyObjects s3DeleteObjects s3UploadEncrypted'),
   '#lib/services/sftp.js': noops('sftpDownload sftpUpload sftpDelete'),
   '#lib/utils/format.js': data('export const formatSize=String;'),
@@ -79,4 +79,12 @@ test('undo moves nothing when an original name is taken again', async () => {
   assert.deepEqual(await transfersState.undoMove(operationsState.lastUndoable), ['/b/two']);
   assert.equal(fixture.moves.length, 0);
   operationsState.dismissToast();
+});
+
+test('an archive is created inside the chosen folder, including the root', async () => {
+  for (const [destination, expected] of [['/work', '/work/a.zip'], ['/', '/a.zip']]) {
+    transfersState.enqueue({ id: `a${destination}`, type: 'archive', sources: ['/work/a'], destination, archiveName: 'a.zip', srcBackend: 'local', destBackend: 'local' });
+    await settled();
+    assert.deepEqual(JSON.parse(JSON.stringify(fixture.archived)), [['/work/a'], expected]);
+  }
 });

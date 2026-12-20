@@ -15,9 +15,10 @@
     isFavorite?: boolean;
     onEmpty?: boolean;
     canDiff?: boolean;
+    canArchive?: boolean;
   }
 
-  let { x, y, onClose, onAction, isS3 = false, isFile = false, isArchive: _isArchive = false, isLocalDir = false, isFavorite = false, onEmpty = false, canDiff = false }: Props = $props();
+  let { x, y, onClose, onAction, isS3 = false, isFile = false, isArchive: _isArchive = false, isLocalDir = false, isFavorite = false, onEmpty = false, canDiff = false, canArchive = false }: Props = $props();
 
   let menuEl: HTMLDivElement | undefined = $state(undefined);
   let adjustX = $state(0);
@@ -138,6 +139,10 @@
         Properties
         <span class="menu-shortcut">F9</span>
       </button>
+
+      {#if canArchive}
+        <button class="menu-row" role="menuitem" onclick={() => act('create-archive')}>Create Archive…</button>
+      {/if}
 
       {#if isLocalDir}
         <button class="menu-row" role="menuitem" disabled={isFavorite} onclick={() => act('add-favorite')}>

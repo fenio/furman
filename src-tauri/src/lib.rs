@@ -147,6 +147,7 @@ pub fn run() {
                 .item(&MenuItemBuilder::with_id("view", "View").accelerator("CmdOrCtrl+3").build(handle)?)
                 .item(&MenuItemBuilder::with_id("edit", "Edit").accelerator("CmdOrCtrl+E").build(handle)?)
                 .separator()
+                .item(&MenuItemBuilder::with_id("create-archive", "Create Archive…").build(handle)?)
                 .item(&MenuItemBuilder::with_id("search", "Search…").accelerator("CmdOrCtrl+F").build(handle)?)
                 .item(&MenuItemBuilder::with_id("disk-usage", "Disk Usage…").build(handle)?)
                 .separator()
@@ -428,6 +429,7 @@ pub fn run() {
             // archive commands
             commands::archive::list_archive,
             commands::archive::extract_archive,
+            commands::archive::create_archive,
             commands::archive::extract_archive_to_temp,
             // search commands
             commands::search::search_files,

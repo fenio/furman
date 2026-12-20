@@ -30,7 +30,7 @@
     activateEntry, openEditor, openS3Editor, openSftpEditor, quickLook,
   } from '#lib/actions/viewers.js';
   import {
-    handleCopy, handleMove, handleDelete, handleRename, handleMkDir,
+    handleCopy, handleMove, handleDelete, handleCreateArchive, handleRename, handleMkDir,
     handleClipboardPaste, withConflictCheck,
   } from '#lib/actions/fileops.js';
   import { executeSyncTransfer } from '#lib/actions/sync.js';
@@ -185,6 +185,7 @@
       { id: 'copy', label: 'Copy to other panel', shortcut: `${mod}C`, category: 'File', execute: () => handleCopy() },
       { id: 'move', label: 'Move to other panel', shortcut: `${mod}M`, category: 'File', execute: () => handleMove() },
       { id: 'delete', label: 'Delete', shortcut: `${mod}⌫`, category: 'File', execute: () => handleDelete() },
+      { id: 'create-archive', label: 'Create archive', category: 'File', execute: () => handleCreateArchive(), enabled: isLocal },
       { id: 'mkdir', label: 'Create directory', shortcut: `${mod}N`, category: 'File', execute: () => handleMkDir() },
       { id: 'properties', label: 'Properties', shortcut: `${mod}I`, category: 'File', execute: () => handleProperties() },
       { id: 'view', label: 'View file', shortcut: `${mod}3`, category: 'File', execute: () => quickLook() },
@@ -362,6 +363,7 @@
     if (key === 'presign') handlePresignUrl();
     else if (key === 'copy-uri') handleCopyS3Uri();
     else if (key === 'bulk-storage') handleBulkStorageClassChange();
+    else if (key === 'create-archive') handleCreateArchive();
     else if (key === 'disk-usage') {
       if (panels.active.backend === 'local') {
         const inact = panels.activePanel === 'left' ? 'right' as const : 'left' as const;
@@ -536,7 +538,7 @@
   window.addEventListener('native-drag-drop', handleNativeDragDrop);
 
   function handleTransferDone(e: Event) {
-    const { type, destination, srcFocusName, count } = (e as CustomEvent).detail ?? {};
+    const { type, destination, srcFocusName, archiveName, count } = (e as CustomEvent).detail ?? {};
     const reloads: Promise<void>[] = [];
 
     if (type === 'delete') {
@@ -547,6 +549,16 @@
       for (const p of [panels.left, panels.right]) {
         if (p.path === destination && p.backend !== 'archive') {
           reloads.push(p.loadDirectory(p.path));
+        }
+      }
+      Promise.all(reloads);
+      return;
+    }
+
+    if (type === 'archive') {
+      for (const p of [panels.left, panels.right]) {
+        if (p.backend === 'local' && (p.path.replace(/\/+$/, '') || '/') === destination) {
+          reloads.push(p.loadDirectory(p.path, p === panels.active ? archiveName : p.currentEntry?.name));
         }
       }
       Promise.all(reloads);
@@ -633,6 +645,9 @@
         if (active.backend === 'local' || active.backend === 's3') {
           appState.showSearch(active.path, active.backend, active.s3Connection?.connectionId ?? '');
         }
+        break;
+      case 'create-archive':
+        handleCreateArchive();
         break;
       case 'disk-usage':
         if (active.backend === 'local') {

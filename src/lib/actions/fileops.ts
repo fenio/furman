@@ -398,6 +398,45 @@ export function handleClipboardPaste() {
   });
 }
 
+/** Pack the selected items into a new archive in the same folder. */
+export function handleCreateArchive() {
+  const active = panels.active;
+  if (active.backend !== 'local') {
+    statusState.setMessage('Archives can only be created from local files');
+    return;
+  }
+  const sources = active.getSelectedOrCurrent();
+  if (sources.length === 0) return;
+
+  const folder = active.path.replace(/\/+$/, '');
+  const baseName = (path: string) => path.replace(/\/+$/, '').split('/').pop() || 'archive';
+  const suggestion = `${baseName(sources.length === 1 ? sources[0] : folder)}.zip`;
+
+  appState.showInput('Create archive (.zip or .7z):', suggestion, async (input) => {
+    appState.closeModal();
+    const typed = input.trim();
+    if (!typed) return;
+    if (typed.includes('/')) {
+      appState.showAlert('Enter a file name without "/".');
+      return;
+    }
+    const archiveName = /\.(zip|7z)$/.test(typed) ? typed : `${typed}.zip`;
+    if ((await checkConflicts([archiveName], active.path)).length > 0) {
+      appState.showAlert(`"${archiveName}" already exists.`);
+      return;
+    }
+    transfersState.enqueue({
+      id: 'archive-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      type: 'archive',
+      sources,
+      destination: folder || '/',
+      srcBackend: 'local',
+      destBackend: 'local',
+      archiveName,
+    });
+  });
+}
+
 export async function handleDelete() {
   const active = panels.active;
   const sources = active.getSelectedOrCurrent();

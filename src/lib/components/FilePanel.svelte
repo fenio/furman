@@ -342,7 +342,7 @@
       return;
     }
     // S3-specific actions via custom event
-    if (key === 'presign' || key === 'copy-uri' || key === 'bulk-storage') {
+    if (key === 'presign' || key === 'copy-uri' || key === 'bulk-storage' || key === 'create-archive') {
       window.dispatchEvent(new CustomEvent('context-action', { detail: key }));
     }
   }
@@ -991,6 +991,7 @@
       isLocalDir={panel.backend === 'local' && !!(panel.currentEntry && panel.currentEntry.is_dir)}
       isFavorite={sidebarState.hasFavorite(panel.currentEntry?.path ?? '')}
       onEmpty={contextMenuOnEmpty}
+      canArchive={panel.backend === 'local' && panel.getSelectedOrCurrent().length > 0}
       canDiff={!!comparisonState.diffForEntry(side, panel.path, panel.currentEntry)}
     />
   {/if}

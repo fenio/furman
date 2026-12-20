@@ -1,5 +1,5 @@
 import type { ProgressEvent, TransferCheckpoint } from '#lib/types/index.js';
-import { checkConflicts, cancelFileOperation, pauseFileOperation, copyFiles, moveFiles, deleteFiles, extractArchive, createTempDir, cleanupTempPath } from '#lib/services/tauri.js';
+import { checkConflicts, cancelFileOperation, pauseFileOperation, copyFiles, moveFiles, deleteFiles, extractArchive, createArchive, createTempDir, cleanupTempPath } from '#lib/services/tauri.js';
 import { s3Download, s3Upload, s3CopyObjects, s3DeleteObjects, s3UploadEncrypted, type EncryptionConfig } from '#lib/services/s3.js';
 import { sftpDownload, sftpUpload, sftpDelete } from '#lib/services/sftp.js';
 import { formatSize } from '#lib/utils/format.js';
@@ -9,7 +9,7 @@ import { errorText } from '#lib/utils/error-report.js';
 import { operationsState, type Operation } from '#lib/state/operations.svelte.js';
 
 export type TransferStatus = 'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'cancelled';
-type TransferType = 'copy' | 'move' | 'extract' | 'delete';
+type TransferType = 'copy' | 'move' | 'extract' | 'delete' | 'archive';
 type TransferPhase = 'source-ready' | 'source-to-staging' | 'staging-ready' | 'staging-to-destination' | 'delete-source-ready' | 'delete-source';
 
 export interface Transfer {
@@ -33,6 +33,8 @@ export interface Transfer {
   sftpDestPath?: string;
   archivePath?: string;
   archiveInternalPaths?: string[];
+  /** File to create in `destination`, for type 'archive'. */
+  archiveName?: string;
   encryptionPassword?: string;
   encryptionConfig?: EncryptionConfig;
   checkpoint?: TransferCheckpoint | null;
@@ -230,7 +232,7 @@ class TransfersState {
     if (!this.hasActive && this.queued.length === 0) {
       this.dialogVisible = false;
     }
-    window.dispatchEvent(new CustomEvent('transfer-done', { detail: { type: t?.type, destination: t?.destination, srcFocusName: t?.srcFocusName, count: t?.sources.length } }));
+    window.dispatchEvent(new CustomEvent('transfer-done', { detail: { type: t?.type, destination: t?.destination, srcFocusName: t?.srcFocusName, archiveName: t?.archiveName, count: t?.sources.length } }));
   }
 
   fail(id: string, error: string) {
@@ -368,6 +370,8 @@ class TransfersState {
 
       if (t.type === 'extract' && t.archivePath && t.archiveInternalPaths) {
         await extractArchive(t.id, t.archivePath, t.archiveInternalPaths, t.destination, onProgress);
+      } else if (t.type === 'archive') {
+        await createArchive(t.id, t.sources, `${t.destination.replace(/\/+$/, '')}/${t.archiveName}`, onProgress);
       } else if (t.type === 'copy' || t.type === 'move') {
         result = await this.dispatchCopyMove(t, onProgress);
       } else if (t.type === 'delete') {
