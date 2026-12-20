@@ -14,6 +14,7 @@
   import StatusBar from '#lib/components/StatusBar.svelte';
   import TerminalPanel from '#lib/components/TerminalPanel.svelte';
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+  import ArchiveDialog from '#lib/components/ArchiveDialog.svelte';
   import InputDialog from '#lib/components/InputDialog.svelte';
   import TransferPanel from '#lib/components/TransferPanel.svelte';
   import { initLogging } from '#lib/services/log.js';
@@ -297,6 +298,18 @@
         const cb = appState.inputCallback;
         if (cb) cb(val);
       }}
+      onCancel={() => {
+        const cancelled = appState.inputCancelCallback;
+        appState.closeModal();
+        cancelled?.();
+      }}
+    />
+  {/if}
+
+  {#if appState.modal === 'create-archive' && appState.archiveCallback}
+    <ArchiveDialog
+      fileName={appState.archiveFileName}
+      onSubmit={appState.archiveCallback}
       onCancel={() => appState.closeModal()}
     />
   {/if}

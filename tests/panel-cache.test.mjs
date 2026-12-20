@@ -19,13 +19,14 @@ async function panelFixture(fetch, tauri) {
   fixture.cache.put = (...args) => { const result = put(...args); fixture.onStored(result); return result; };
   const dependencies = {
     '#lib/utils/error-report.js': new URL('../src/lib/utils/error-report.ts', import.meta.url).href,
+    '#lib/utils/archive.js': new URL('../src/lib/utils/archive.ts', import.meta.url).href,
     '#lib/utils/sort.js': new URL('../src/lib/utils/sort.ts', import.meta.url).href,
     '#lib/utils/progressive-listing.js': new URL('../src/lib/utils/progressive-listing.ts', import.meta.url).href,
     '#lib/services/tauri.js': tauri ?? noops('listDirectory listDirectoryStreamed listArchive watchDirectory unwatchDirectory getGitRepoInfo getDirectorySize cleanupTempPath'),
     '#lib/services/sftp.js': noops('sftpConnect sftpDisconnect sftpListObjects'),
     '#lib/services/mount.js': data('export const mountNetworkShare=async()=>{};'),
     '#lib/services/s3.js': data(`export const s3Connect=async()=>{};export const s3Disconnect=async()=>{};export const s3IsObjectEncrypted=async()=>{};export const s3ListObjectsPage=(...args)=>globalThis[${JSON.stringify(key)}].fetch(...args);`),
-    '#lib/state/app.svelte.js': data('export const appState={sortField:"name",sortDirection:"asc",defaultViewMode:"list"};'),
+    '#lib/state/app.svelte.js': data('export const appState={sortField:"name",sortDirection:"asc",defaultViewMode:"list",closeModal(){},showInput(...args){globalThis.__panelInput=args;}};'),
     '#lib/state/connections.svelte.js': data('export const connectionsState={};'),
     '#lib/state/folder-visits.js': data(`export const folderVisits={record:path=>globalThis[${JSON.stringify(key)}].visits.push(path)};`),
     '#lib/state/comparison.svelte.js': data('export const comparisonState={active:false};'),
@@ -133,4 +134,33 @@ test('local navigation watches and records the folder just opened, not the previ
     assert.match(panel.error, /not found/);
     assert.equal(panel.loading, false);
   } finally { cleanup(); delete globalThis.__localListing; }
+});
+
+test('a protected archive asks for its password, repeats after a wrong one, and cancel goes back', async () => {
+  const tauri = data(`
+    const listing = (path) => ({ path, entries: [], total_size: 0, free_space: 0 });
+    export const listArchive = async (path, internal, password) => {
+      if (password !== 'right') throw 'Archive password is missing or wrong';
+      return listing('[a.7z]');
+    };
+    export const listDirectoryStreamed = async (path, emit) => { globalThis.__localFolder = path; };
+    ${['listDirectory', 'watchDirectory', 'unwatchDirectory', 'getGitRepoInfo', 'getDirectorySize', 'cleanupTempPath'].map((n) => `export const ${n}=async()=>{};`).join('')}`);
+  const fixture = await panelFixture(async () => ({ entries: [], next_token: null }), tauri);
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  try {
+    const { panel } = fixture;
+    await panel.enterArchive('/work/a.7z');
+    assert.equal(globalThis.__panelInput[0], 'Archive password:');
+    globalThis.__panelInput[2]('wrong'); await settle();
+    assert.match(globalThis.__panelInput[0], /^Wrong password/);
+    globalThis.__panelInput[2]('right'); await settle();
+    assert.equal(panel.path, '[a.7z]');
+    assert.equal(panel.error, null);
+
+    await panel.enterArchive('/work/a.7z');
+    assert.equal(globalThis.__panelInput[0], 'Archive password:');
+    globalThis.__panelInput[4](); await settle();
+    assert.equal(panel.backend, 'local');
+    assert.equal(globalThis.__localFolder, '/work');
+  } finally { fixture.cleanup(); delete globalThis.__panelInput; delete globalThis.__localFolder; }
 });

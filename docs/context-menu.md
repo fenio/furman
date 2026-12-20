@@ -17,7 +17,7 @@ Right-click a file or folder to see:
 | Delete | F8 | Disabled on `..` |
 | New Folder | F7 | |
 | Properties | F9 | |
-| Create Archive… | | Local items only. Packs the selection into a new `.zip` or `.7z` in the same folder; needs `7z` installed |
+| Create Archive… | | Local items only. Packs the selection into a new `.zip` or `.7z` in the same folder, with a choice of compression and an optional password (AES-256). A 7z password also hides file names; some older unzip tools cannot open AES-protected zips. Needs `7z` installed |
 
 ## Empty Space Menu
 

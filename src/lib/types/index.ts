@@ -82,7 +82,8 @@ export type ModalType =
   | 'shortcuts'
   | 'multi-rename'
   | 'command-palette'
-  | 'local-batch-edit';
+  | 'local-batch-edit'
+  | 'create-archive';
 
 export type SearchMode = 'name' | 'content';
 
@@ -536,9 +537,18 @@ export type DirListEvent =
 
 export type PanelBackend = 'local' | 's3' | 'sftp' | 'archive';
 
+export interface ArchiveOptions {
+  fileName: string;
+  /** 7z level, 0 (store) to 9. */
+  level: number;
+  password?: string;
+}
+
 export interface ArchiveInfo {
   archivePath: string;
   internalPath: string;
+  /** Last password entered; kept only in memory while the archive is open. */
+  password?: string;
   /** Temporary remote archive download owned by this panel. */
   temporaryPath?: string;
   /** When opened from a remote backend, stores info to restore on exit. */

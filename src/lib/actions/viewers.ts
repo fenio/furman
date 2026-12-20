@@ -5,7 +5,9 @@ import { openFileDefault, openInEditor, extractArchiveToTemp, cleanupTempPath } 
 import { s3DownloadToTemp, s3IsObjectEncrypted } from '#lib/services/s3.js';
 import { sftpDownloadTemp } from '#lib/services/sftp.js';
 import { error } from '#lib/services/log.js';
-import { promptEncryptionPassword } from './fileops';
+import { askArchivePassword, promptEncryptionPassword } from './fileops';
+import { isArchivePasswordError } from '#lib/utils/archive.js';
+import type { ArchiveInfo } from '#lib/types/index.js';
 
 let editorOpenGeneration = 0;
 let viewerOpenGeneration = 0;
@@ -174,7 +176,7 @@ export async function activateEntry() {
       if (!await confirmRemoteDownload(entry.size, entry.name)) return;
       await openSftpViewer(entry.path, entry.extension, panel.sftpConnection.connectionId);
     } else if (panel.backend === 'archive' && panel.archiveInfo) {
-      await openArchiveViewer(entry.path, entry.extension, panel.archiveInfo.archivePath);
+      await openArchiveViewer(entry.path, entry.extension, panel.archiveInfo);
     } else {
       openViewer(entry.path, entry.extension);
     }
@@ -247,7 +249,7 @@ export async function openS3Viewer(s3Path: string, ext: string | null, connectio
   }
 }
 
-export async function openArchiveViewer(entryPath: string, ext: string | null, archivePath: string) {
+export async function openArchiveViewer(entryPath: string, ext: string | null, archive: ArchiveInfo) {
   const generation = ++viewerOpenGeneration;
   const hashIdx = entryPath.indexOf('#');
   if (hashIdx < 0) return;
@@ -255,7 +257,7 @@ export async function openArchiveViewer(entryPath: string, ext: string | null, a
 
   statusState.setMessage('Extracting for preview...');
   try {
-    const localPath = await extractArchiveToTemp(archivePath, internalPath);
+    const localPath = await extractArchiveToTemp(archive.archivePath, internalPath, archive.password);
     if (generation !== viewerOpenGeneration) {
       cleanupTempPath(localPath).catch(() => {});
       return;
@@ -274,6 +276,11 @@ export async function openArchiveViewer(entryPath: string, ext: string | null, a
     }
   } catch (err: unknown) {
     if (generation !== viewerOpenGeneration) return;
+    if (isArchivePasswordError(err)) {
+      statusState.setMessage('');
+      askArchivePassword(archive, () => void openArchiveViewer(entryPath, ext, archive));
+      return;
+    }
     error(String(err));
     appState.showAlert('Preview failed: ' + String(err));
   }
@@ -366,7 +373,7 @@ export function quickLook() {
   } else if (panel.backend === 'sftp' && panel.sftpConnection) {
     openSftpViewer(entry.path, entry.extension, panel.sftpConnection.connectionId);
   } else if (panel.backend === 'archive' && panel.archiveInfo) {
-    openArchiveViewer(entry.path, entry.extension, panel.archiveInfo.archivePath);
+    openArchiveViewer(entry.path, entry.extension, panel.archiveInfo);
   } else {
     const lower = (entry.extension ?? '').toLowerCase();
     if (systemOpenExtensions.has(lower)) {
