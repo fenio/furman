@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.4.3] - 2026-12-20
+
+### Added
+
+- feat(sftp): connect to hosts from ~/.ssh/config
+- feat(undo): undo local moves
+- feat(palette): jump to favorites, bookmarks and often used folders
+- feat(archive): create zip and 7z archives from selected files
+- feat(viewer): show CSV, Parquet and SQLite files as tables
+- feat(archive): choose compression and password, open protected archives
+
+### Fixed
+
+- fix: browse untrusted repositories safely and handle symlinks in copy and delete
+- fix(sftp): make SSH config a connection option, not a login method
+- fix: run slow file, archive and git commands off the main thread
+
+### Changed
+
+- Update CHANGELOG.md for v0.4.2
+
+### Other
+
+- chore(deps): lock file maintenance
+- chore(deps): update dependency @codemirror/lang-yaml to v6.1.4
+- chore(deps): update dependency @sveltejs/kit to v3.5.3
+- chore(deps): update dependency vite to v8.4.4
+- chore(deps): update rust crate tracing-subscriber to v0.3.24
+- chore(deps): update dependency svelte to v5.61.1
+- chore(deps): update aws-sdk-rust monorepo to v1.15.0
+- chore(deps): update dependency svelte-check to v4.8.1
+- chore(deps): update dependency highlight.js to v11.13.0
+- chore(deps): update rust crate russh to v0.66.2
+- chore(deps): update dependency typescript-eslint to v8.76.0
+- chore(deps): update rust crate rmcp to v3.16.0
+- chore(deps): update rust crate tauri-plugin-drag to v2.2.0
+- chore(deps): update rust crate aws-sdk-cloudfront to v1.152.0
+- chore(deps): update rust crate notify to v9.0.1
+- chore(deps): update dependency svelte to v5.62.0
+- chore(deps): move Tauri npm packages to 2.13 to match Rust
+- test(archive): use a link newer 7-Zip versions agree to unpack
+
 ## [0.4.2] - 2026-12-13
 
 ### Fixed
