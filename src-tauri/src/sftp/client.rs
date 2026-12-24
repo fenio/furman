@@ -142,12 +142,11 @@ pub async fn build_sftp_client(
             .await;
     }
 
-    let config = client::Config {
-        inactivity_timeout: Some(std::time::Duration::from_secs(inactivity_timeout.unwrap_or(300))),
-        keepalive_interval: Some(std::time::Duration::from_secs(keepalive_interval.unwrap_or(30))),
-        keepalive_max: 3,
-        ..Default::default()
-    };
+    // russh 0.67 made Config non-exhaustive, so start from the default.
+    let mut config = client::Config::default();
+    config.inactivity_timeout = Some(std::time::Duration::from_secs(inactivity_timeout.unwrap_or(300)));
+    config.keepalive_interval = Some(std::time::Duration::from_secs(keepalive_interval.unwrap_or(30)));
+    config.keepalive_max = 3;
 
     let handler = SshHandler {
         host: host.to_owned(),
