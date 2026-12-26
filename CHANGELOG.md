@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.4.4] - 2026-12-26
+
+### Fixed
+
+- fix(deps): update dependency diff to v10
+- fix(deps): update rust crate russh to 0.67.0
+- fix(sftp): build russh Config from default (non-exhaustive in 0.67)
+
+### Changed
+
+- Update CHANGELOG.md for v0.4.3
+
+### Other
+
+- chore(deps): update dependency svelte to v5.63.0
+- chore(deps): update rust crate tokio to v1.55.0
+- chore(deps): lock file maintenance
+- chore(deps): update dependency vite to v8.4.5
+- chore(deps): update dependency globals to v17.15.1
+- chore(deps): update dependency @sveltejs/vite-plugin-svelte to v7.4.0
+- chore(deps): update dependency typescript-eslint to v8.77.0
+- chore(deps): update dependency svelte-check to v4.8.2
+- chore(deps): update dependency @sveltejs/adapter-static to v4.0.2
+- chore(deps): update dependency @sveltejs/kit to v3.6.0
+- chore(deps): update dependency @sveltejs/kit to v3.7.0
+- chore(deps): update rust crate uuid to v1.30.0
+- chore(deps): update rust crate rmcp to v3.17.0
+- chore(deps): update aws-sdk-rust monorepo to v1.153.0
+- chore(deps): update rust crate thiserror to v2.0.24
+- chore(deps): update dependency vite to v8.4.6
+- chore(deps): update dependency chart.js to v4.6.4
+- chore(deps): update rust crate keyring-core to v1.1.1
+- chore(deps): update rust crate parquet to v60.3.0
+- chore(deps): update solid-js to v2
+
 ## [0.4.3] - 2026-12-20
 
 ### Added
