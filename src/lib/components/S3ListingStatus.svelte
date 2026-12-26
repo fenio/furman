@@ -23,7 +23,7 @@
   const expired = $derived(progress.fetchedAt !== undefined && now - progress.fetchedAt >= s3NavigationCache.limits.ttlMs);
 </script>
 
-<div class="listing-status" class:incomplete={progress.status !== 'complete'}>
+<div class={['listing-status', { incomplete: progress.status !== 'complete' }]}>
   <div class="listing-summary">
     <span role="status">
       {#if progress.status === 'loading'}

@@ -285,7 +285,7 @@
           </div>
           <div class="preview-scroll">
             {#each preview as item, i (item.entry.path)}
-              <div class="preview-row" class:conflict={conflicts[i]} class:changed={item.changed}>
+              <div class={['preview-row', { conflict: conflicts[i], changed: item.changed }]}>
                 <span class="preview-col original">{item.entry.name}</span>
                 <input
                   class="preview-input"

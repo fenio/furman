@@ -123,11 +123,9 @@
     <div class="spacer" style:height={`${totalHeight}px`}>
       <div class="visible" style:transform={`translateY(${offsetY}px)`}>
         {#each slots as slot (slot)}
-          {@const entry = entries[startIndex + slot]}
+          {const entry = $derived(entries[startIndex + slot])}
           <div
-            class="row pooled"
-            class:hidden={!entry}
-            class:selected={entry ? entry.id < selectedCount : false}
+            class={['row pooled', { hidden: !entry, selected: entry ? entry.id < selectedCount : false }]}
             style:transform={`translateY(${slot * ROW_HEIGHT}px)`}
           >
             <span>{entry?.name ?? ''}</span>

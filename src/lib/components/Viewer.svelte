@@ -343,9 +343,10 @@
       <div class="viewer-error"><ErrorNotice {error} context="Could not open file" /></div>
     {:else if mode === 'text'}
       <pre class="viewer-text hljs">{#each highlightedLines as line, i (i)}<div
-          class="viewer-line"
-          class:search-match-line={searchOpen && matchLineIndices.includes(i)}
-          class:search-current-line={i === currentMatchLine}
+          class={['viewer-line', {
+            'search-match-line': searchOpen && matchLineIndices.includes(i),
+            'search-current-line': i === currentMatchLine,
+          }]}
         ><span class="line-num">{String(i + 1).padStart(5)} </span>{@html searchOpen && searchQuery && matchLineIndices.includes(i) ? markMatches(line, rawLines[i] ?? '', searchQuery) : line}</div>{/each}</pre>
     {:else if mode === 'hex'}
       <pre class="viewer-hex">{#each hexLines as line, i (i)}{line}

@@ -368,8 +368,7 @@
       <div class="manager-sidebar">
         <div class="sidebar-section-label">SAVED</div>
         <button
-          class="sidebar-item"
-          class:active={selected.mode === 'saved' || selected.mode === 'edit' || selected.mode === 'edit-sftp'}
+          class={['sidebar-item', { active: selected.mode === 'saved' || selected.mode === 'edit' || selected.mode === 'edit-sftp' }]}
           onclick={() => { selected = { mode: 'saved' }; }}
         >
           Connections
@@ -380,24 +379,21 @@
 
         <div class="sidebar-section-label">NEW</div>
         <button
-          class="sidebar-item"
-          class:active={selected.mode === 'new' && selected.protocol === 's3'}
+          class={['sidebar-item', { active: selected.mode === 'new' && selected.protocol === 's3' }]}
           onclick={() => { selected = { mode: 'new', protocol: 's3' }; dialogKey++; }}
         >
           S3
           <span class="sidebar-hint">Amazon S3 & compatible</span>
         </button>
         <button
-          class="sidebar-item"
-          class:active={selected.mode === 'new' && selected.protocol === 'sftp'}
+          class={['sidebar-item', { active: selected.mode === 'new' && selected.protocol === 'sftp' }]}
           onclick={() => { selected = { mode: 'new', protocol: 'sftp' }; dialogKey++; }}
         >
           SFTP
           <span class="sidebar-hint">SSH File Transfer</span>
         </button>
         <button
-          class="sidebar-item"
-          class:active={selected.mode === 'new' && selected.protocol === 'network'}
+          class={['sidebar-item', { active: selected.mode === 'new' && selected.protocol === 'network' }]}
           onclick={() => { selected = { mode: 'new', protocol: 'network' }; dialogKey++; }}
         >
           Network Share

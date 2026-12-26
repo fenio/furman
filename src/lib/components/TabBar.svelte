@@ -40,8 +40,7 @@
   {#each tabs as tab, i (tab.tabId)}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div
-      class="tab"
-      class:active={i === activeIndex}
+      class={['tab', { active: i === activeIndex }]}
       role="tab"
       tabindex="-1"
       aria-selected={i === activeIndex}

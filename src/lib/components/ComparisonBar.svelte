@@ -37,8 +37,7 @@
     <button class="filter-btn" title="Read all object contents on both sides; S3 download charges may apply" onclick={() => comparisonState.verifyContents()}>Verify SHA-256</button>
     {#each filters as f (f.id)}
       <button
-        class="filter-btn"
-        class:active={comparisonState.filterFor(side) === f.id}
+        class={['filter-btn', { active: comparisonState.filterFor(side) === f.id }]}
         style="--filter-color: {f.color}"
         onclick={() => comparisonState.setFilter(f.id, side)}
       >{f.label}</button>

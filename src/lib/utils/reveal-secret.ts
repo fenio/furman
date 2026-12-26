@@ -1,7 +1,9 @@
 /** Add a local, accessible reveal toggle without changing the bound value. */
+import type { Attachment } from 'svelte/attachments';
+
 let fieldId = 0;
-export function revealSecret(input: HTMLInputElement, enabled = true) {
-  if (!enabled) return {};
+export const revealSecret = (enabled = true): Attachment<HTMLInputElement> => (input) => {
+  if (!enabled) return;
   const wrapper = document.createElement('span');
   wrapper.style.cssText = 'display:flex;align-items:center;gap:6px;width:100%;min-width:0';
   input.before(wrapper);
@@ -32,7 +34,7 @@ export function revealSecret(input: HTMLInputElement, enabled = true) {
   const observer = new MutationObserver(refresh);
   observer.observe(input, { attributes: true, attributeFilter: ['disabled', 'type'] });
   refresh();
-  return { destroy() {
+  return () => {
     observer.disconnect();
     button.removeEventListener('click', toggle);
     input.type = 'password';
@@ -40,5 +42,5 @@ export function revealSecret(input: HTMLInputElement, enabled = true) {
     input.style.minWidth = originalMinWidth;
     wrapper.before(input);
     wrapper.remove();
-  } };
-}
+  };
+};

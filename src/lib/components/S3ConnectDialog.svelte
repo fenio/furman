@@ -532,11 +532,11 @@
 {#snippet formBody()}
     <div class="dialog-body">
       <div class="conn-tab-bar">
-        <button class="conn-tab-btn" class:active={activeTab === 'connection'}
+        <button class={['conn-tab-btn', { active: activeTab === 'connection' }]}
           onclick={() => { activeTab = 'connection'; }}>Connection</button>
-        <button class="conn-tab-btn" class:active={activeTab === 'security'}
+        <button class={['conn-tab-btn', { active: activeTab === 'security' }]}
           onclick={() => { activeTab = 'security'; }}>Security</button>
-        <button class="conn-tab-btn" class:active={activeTab === 'encryption'}
+        <button class={['conn-tab-btn', { active: activeTab === 'encryption' }]}
           onclick={() => { activeTab = 'encryption'; }}>Encryption</button>
       </div>
 
@@ -573,9 +573,7 @@
               <div class="provider-dropdown" bind:this={providerListEl}>
                 {#each filteredProviders as p, i (p.id)}
                   <button
-                    class="provider-option"
-                    class:highlighted={i === providerHighlight}
-                    class:selected={p.id === selectedProvider}
+                    class={['provider-option', { highlighted: i === providerHighlight, selected: p.id === selectedProvider }]}
                     onmousedown={(e) => { e.preventDefault(); selectProvider(p); }}
                     onmouseenter={() => { providerHighlight = i; }}
                   >
@@ -803,7 +801,7 @@
           Secret Key
           <input
             type="password"
-            use:revealSecret
+            {@attach revealSecret()}
             class="dialog-input"
             bind:value={secretKey}
             placeholder={isEditing ? 'Leave empty to keep current' : 'secret'}
@@ -944,7 +942,7 @@
               Proxy Password (optional)
               <input
                 type="password"
-                use:revealSecret
+                {@attach revealSecret()}
                 class="dialog-input"
                 bind:value={proxyPassword}
                 placeholder="Password"
@@ -967,7 +965,7 @@
               <option value="raw">Raw — 32 UTF-8 bytes</option>
             </select>
             <label class="field-label" for="sse-c-key">SSE-C encryption key</label>
-            <input class="dialog-input" id="sse-c-key" type="password" use:revealSecret autocomplete="off" spellcheck="false" bind:value={sseCustomerKey} />
+            <input class="dialog-input" id="sse-c-key" type="password" {@attach revealSecret()} autocomplete="off" spellcheck="false" bind:value={sseCustomerKey} />
             <p class="field-hint">This connection uses this key for object reads and writes. Use separate profiles for different keys. Copies decrypt using the source key and encrypt using the destination connection's settings.</p>
           {/if}
         </div>

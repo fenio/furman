@@ -67,7 +67,7 @@
 {#if showBar}
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="status-bar" class:clickable class:has-notification={isNotification} onclick={handleClick}>
+<div class={['status-bar', { clickable, 'has-notification': isNotification }]} onclick={handleClick}>
   {#if showProgress}
     <div class="progress-fill" style="width: {progressPercent}%"></div>
   {/if}

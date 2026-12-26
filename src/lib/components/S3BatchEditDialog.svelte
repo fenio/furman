@@ -207,10 +207,10 @@
       {#if phase === 'edit'}
         <div class="tab-bar">
           {#if caps.objectMetadata}
-            <button class="tab-btn" class:active={activeTab === 'metadata'} onclick={() => { activeTab = 'metadata'; }}>Metadata</button>
+            <button class={['tab-btn', { active: activeTab === 'metadata' }]} onclick={() => { activeTab = 'metadata'; }}>Metadata</button>
           {/if}
           {#if caps.objectTags}
-            <button class="tab-btn" class:active={activeTab === 'tags'} onclick={() => { activeTab = 'tags'; }}>Tags</button>
+            <button class={['tab-btn', { active: activeTab === 'tags' }]} onclick={() => { activeTab = 'tags'; }}>Tags</button>
           {/if}
         </div>
 

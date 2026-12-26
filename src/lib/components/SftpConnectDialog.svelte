@@ -132,7 +132,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="sftp-dialog" class:embedded onkeydown={handleKeydown} role="form">
+<div class={['sftp-dialog', { embedded }]} onkeydown={handleKeydown} role="form">
   <div class="main-body">
     <div class="conn-tab-bar">
       <button class="conn-tab-btn active">Connection</button>
@@ -208,7 +208,7 @@
     {#if authMethod === 'password'}
       <div class="field">
         <label for="sftp-password">Password</label>
-        <input id="sftp-password" type="password" use:revealSecret bind:value={password} placeholder="Enter password" />
+        <input id="sftp-password" type="password" {@attach revealSecret()} bind:value={password} placeholder="Enter password" />
       </div>
     {:else if authMethod === 'key'}
       <div class="field">
@@ -217,7 +217,7 @@
       </div>
       <div class="field">
         <label for="sftp-passphrase">Key Passphrase <span class="optional">(optional)</span></label>
-        <input id="sftp-passphrase" type="password" use:revealSecret bind:value={keyPassphrase} placeholder="Enter passphrase" />
+        <input id="sftp-passphrase" type="password" {@attach revealSecret()} bind:value={keyPassphrase} placeholder="Enter passphrase" />
       </div>
     {/if}
   </div>

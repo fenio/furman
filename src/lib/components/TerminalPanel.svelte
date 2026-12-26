@@ -55,8 +55,7 @@
   <div class="tab-bar">
     {#each terminalState.instances as instance, i (instance.id)}
       <button
-        class="tab"
-        class:active={i === terminalState.activeIndex}
+        class={['tab', { active: i === terminalState.activeIndex }]}
         onclick={() => switchTab(i)}
       >
         <span class="tab-label">Terminal {i + 1}</span>
@@ -69,7 +68,7 @@
 
   <div class="terminal-content">
     {#each terminalState.instances as instance, i (instance.id)}
-      <div class="terminal-slot" class:hidden={i !== terminalState.activeIndex}>
+      <div class={['terminal-slot', { hidden: i !== terminalState.activeIndex }]}>
         <XTerm
           terminalId={instance.id}
           cwd={instance.cwd || (panels.active.backend === 'local' ? panels.active.path : '') || '/'}

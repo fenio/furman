@@ -140,25 +140,26 @@
 >
   <div class="column-scroll-area" style="width: {totalWidth}px; height: {rowsPerCol * ROW_HEIGHT}px; position: relative;">
     {#each { length: visibleEndCol - visibleStartCol } as _, ci (visibleStartCol + ci)}
-      {@const colIdx = visibleStartCol + ci}
-      {@const colEntries = getColumnEntries(colIdx)}
+      {const colIdx = $derived(visibleStartCol + ci)}
+      {const colEntries = $derived(getColumnEntries(colIdx))}
       <div
         class="column-slice"
         style="position: absolute; left: {colIdx * COLUMN_WIDTH}px; top: 0; width: {COLUMN_WIDTH}px; height: 100%;"
       >
         {#each colEntries as { entry, globalIndex } (entry.path + entry.name)}
           <button
-            class="column-entry"
-            class:is-dir={entry.is_dir}
-            class:cursor-active={globalIndex === panel.cursorIndex && isActive}
-            class:cursor-inactive={globalIndex === panel.cursorIndex && !isActive}
-            class:selected={panel.selectedPaths.has(entry.path)}
+            class={['column-entry', {
+              'is-dir': entry.is_dir,
+              'cursor-active': globalIndex === panel.cursorIndex && isActive,
+              'cursor-inactive': globalIndex === panel.cursorIndex && !isActive,
+              selected: panel.selectedPaths.has(entry.path),
+            }]}
             style="height: {ROW_HEIGHT}px; {getComparisonBorder(entry)}"
             onclick={(e) => onEntryClick?.(globalIndex, e)}
             ondblclick={() => onEntryDblClick?.(globalIndex)}
             oncontextmenu={(e) => onEntryContextMenu?.(globalIndex, e)}
           >
-            <span class="entry-icon" class:dir-icon={entry.is_dir && entry.name !== '..'}>{getIcon(entry)}</span>
+            <span class={['entry-icon', { 'dir-icon': entry.is_dir && entry.name !== '..' }]}>{getIcon(entry)}</span>
             <span class="entry-name">{entry.name}</span>
           </button>
         {/each}

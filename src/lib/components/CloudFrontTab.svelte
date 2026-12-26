@@ -363,8 +363,7 @@
       <div class="cf-dist-list">
         {#each distributions as dist (dist.id)}
           <button
-            class="cf-dist-row"
-            class:selected={selectedDist?.id === dist.id}
+            class={['cf-dist-row', { selected: selectedDist?.id === dist.id }]}
             onclick={() => selectDistribution(dist.id)}
           >
             <div class="cf-dist-info">
@@ -372,10 +371,10 @@
               <span class="cf-dist-domain">{dist.domain_name}</span>
             </div>
             <div class="cf-dist-meta">
-              <span class="cf-badge" class:deployed={dist.status === 'Deployed'} class:progress={dist.status === 'InProgress'}>
+              <span class={['cf-badge', { deployed: dist.status === 'Deployed', progress: dist.status === 'InProgress' }]}>
                 {dist.status}
               </span>
-              <span class="cf-badge" class:enabled={dist.enabled} class:disabled={!dist.enabled}>
+              <span class={['cf-badge', { enabled: dist.enabled, disabled: !dist.enabled }]}>
                 {dist.enabled ? 'Enabled' : 'Disabled'}
               </span>
             </div>
@@ -408,7 +407,7 @@
             <tr>
               <td class="cf-prop-label">Status</td>
               <td class="cf-prop-value">
-                <span class="cf-badge" class:deployed={selectedDist.status === 'Deployed'} class:progress={selectedDist.status === 'InProgress'}>
+                <span class={['cf-badge', { deployed: selectedDist.status === 'Deployed', progress: selectedDist.status === 'InProgress' }]}>
                   {selectedDist.status}
                 </span>
               </td>
@@ -469,7 +468,7 @@
                 {#each invalidations as inv (inv.id)}
                   <div class="cf-inv-row">
                     <span class="cf-inv-id mono">{inv.id}</span>
-                    <span class="cf-badge" class:deployed={inv.status === 'Completed'} class:progress={inv.status === 'InProgress'}>
+                    <span class={['cf-badge', { deployed: inv.status === 'Completed', progress: inv.status === 'InProgress' }]}>
                       {inv.status}
                     </span>
                     <span class="cf-inv-time">{inv.create_time}</span>
@@ -485,7 +484,7 @@
 {/if}
 
 {#if message}
-  <div class="cf-message" class:cf-error={message.startsWith('Error')}>
+  <div class={['cf-message', { 'cf-error': message.startsWith('Error') }]}>
     {message}
   </div>
 {/if}

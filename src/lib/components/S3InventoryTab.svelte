@@ -268,7 +268,7 @@
               </span>
             </div>
             <div class="inv-row-meta">
-              <span class="inv-badge" class:enabled={config.enabled} class:disabled={!config.enabled}>
+              <span class={['inv-badge', { enabled: config.enabled, disabled: !config.enabled }]}>
                 {config.enabled ? 'Enabled' : 'Disabled'}
               </span>
               <button class="dialog-btn apply-btn inv-small-btn" onclick={() => startEdit(config)}>Edit</button>
@@ -287,7 +287,7 @@
 {/if}
 
 {#if message}
-  <div class="inv-message" class:inv-error={message.startsWith('Error')}>
+  <div class={['inv-message', { 'inv-error': message.startsWith('Error') }]}>
     {message}
   </div>
 {/if}

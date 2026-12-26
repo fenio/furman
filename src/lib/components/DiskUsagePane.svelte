@@ -407,10 +407,10 @@
 
   <!-- Tab bar -->
   <div class="tab-bar">
-    <button class="tab-btn" class:active={activeTab === 'overview'} onclick={() => switchTab('overview')}>
+    <button class={['tab-btn', { active: activeTab === 'overview' }]} onclick={() => switchTab('overview')}>
       Overview
     </button>
-    <button class="tab-btn" class:active={activeTab === 'details'} onclick={() => switchTab('details')}>
+    <button class={['tab-btn', { active: activeTab === 'details' }]} onclick={() => switchTab('details')}>
       Details
     </button>
   </div>
@@ -442,8 +442,7 @@
         <div class="du-legend">
           {#each sortedEntries.slice(0, 10) as entry, i (entry.path)}
             <button
-              class="legend-item"
-              class:clickable={entry.is_dir}
+              class={['legend-item', { clickable: entry.is_dir }]}
               onclick={() => entry.is_dir && drillDown(entry)}
             >
               <span class="legend-swatch" style="background: {getColor(i)}"></span>
@@ -456,7 +455,7 @@
             </button>
           {/each}
           {#if sortedEntries.length > 10}
-            {@const otherSize = sortedEntries.slice(10).reduce((s, e) => s + e.size, 0)}
+            {const otherSize = $derived(sortedEntries.slice(10).reduce((s, e) => s + e.size, 0))}
             <div class="legend-item">
               <span class="legend-swatch" style="background: {getColor(10)}"></span>
               <span class="legend-label">Other ({sortedEntries.length - 10} items)</span>
@@ -484,10 +483,9 @@
           </thead>
           <tbody>
             {#each sortedEntries as entry (entry.path)}
-              {@const pct = totalSize > 0 ? (entry.size / totalSize) * 100 : 0}
+              {const pct = $derived(totalSize > 0 ? (entry.size / totalSize) * 100 : 0)}
               <tr
-                class:is-dir={entry.is_dir}
-                class:clickable={entry.is_dir}
+                class={{ 'is-dir': entry.is_dir, clickable: entry.is_dir }}
                 onclick={() => entry.is_dir && drillDown(entry)}
               >
                 <td class="name-cell" title={entry.path}>

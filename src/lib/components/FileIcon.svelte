@@ -159,7 +159,7 @@
         onerror={() => { imgFailed = true; }}
       />
     {:else}
-      <span class="tile-emoji" class:dir-icon={entry.is_dir && entry.name !== '..'}>{icon}</span>
+      <span class={['tile-emoji', { 'dir-icon': entry.is_dir && entry.name !== '..' }]}>{icon}</span>
     {/if}
   </div>
   <span class="tile-name" title={entry.name}>{entry.name}</span>
