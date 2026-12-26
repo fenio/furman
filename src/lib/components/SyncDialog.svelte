@@ -368,8 +368,7 @@
 </script>
 
 <div
-  class="dialog-overlay no-select"
-  class:embedded
+  class={['dialog-overlay no-select', { embedded }]}
   role={embedded ? 'region' : 'dialog'}
   aria-modal={embedded ? undefined : true}
   aria-label="Compare and review changes"
@@ -437,23 +436,19 @@
       {#if scanning}<button class="rescan-btn" onclick={invalidateScan}>Cancel scan</button>{/if}
       {#if scanning || outcome}<div class="filter-row">
         <button
-          class="filter-btn"
-          class:active={filter === 'all'}
+          class={['filter-btn', { active: filter === 'all' }]}
           onclick={() => setFilter('all')}
         >All <span class="badge">{filterCount('all')}</span></button>
         <button
-          class="filter-btn new"
-          class:active={filter === 'new'}
+          class={['filter-btn new', { active: filter === 'new' }]}
           onclick={() => setFilter('new')}
         >New <span class="badge">{filterCount('new')}</span></button>
         <button
-          class="filter-btn modified"
-          class:active={filter === 'modified'}
+          class={['filter-btn modified', { active: filter === 'modified' }]}
           onclick={() => setFilter('modified')}
         >Modified <span class="badge">{filterCount('modified')}</span></button>
         <button
-          class="filter-btn deleted"
-          class:active={filter === 'deleted'}
+          class={['filter-btn deleted', { active: filter === 'deleted' }]}
           onclick={() => setFilter('deleted')}
         >Destination only <span class="badge">{filterCount('deleted')}</span></button>
 
@@ -467,8 +462,7 @@
         {#each filtered as entry, i (entry.relative_path)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <div
-            class="entry-row"
-            class:cursor={i === cursorIndex}
+            class={['entry-row', { cursor: i === cursorIndex }]}
             onclick={() => toggleSelection(entry.relative_path)}
             onmouseenter={() => { cursorIndex = i; }}
             role="option"

@@ -113,8 +113,7 @@
     <div class="palette-results" bind:this={resultsEl}>
       {#each filteredCommands as cmd, i (i)}
         <button
-          class="cmd-row"
-          class:cursor-active={i === cursorIndex}
+          class={['cmd-row', { 'cursor-active': i === cursorIndex }]}
           onclick={() => executeCommand(i)}
           onmouseenter={() => { cursorIndex = i; }}
         >

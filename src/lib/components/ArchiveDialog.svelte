@@ -90,11 +90,11 @@
         </label>
       </div>
       <label>Password (optional)
-        <input type="password" use:revealSecret class="dialog-input" bind:value={password} autocomplete="new-password" />
+        <input type="password" {@attach revealSecret()} class="dialog-input" bind:value={password} autocomplete="new-password" />
       </label>
       {#if password}
         <label>Repeat password
-          <input type="password" use:revealSecret class="dialog-input" bind:value={repeated} autocomplete="new-password" />
+          <input type="password" {@attach revealSecret()} class="dialog-input" bind:value={repeated} autocomplete="new-password" />
         </label>
         <p class="hint">
           {format === 'zip'

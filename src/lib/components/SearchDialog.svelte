@@ -275,13 +275,11 @@
         {#if backend !== 's3'}
           <div class="mode-toggle">
             <button
-              class="mode-btn"
-              class:active={mode === 'name'}
+              class={['mode-btn', { active: mode === 'name' }]}
               onclick={() => handleModeChange('name')}
             >Name</button>
             <button
-              class="mode-btn"
-              class:active={mode === 'content'}
+              class={['mode-btn', { active: mode === 'content' }]}
               onclick={() => handleModeChange('content')}
             >Content</button>
           </div>
@@ -300,8 +298,7 @@
         {#each results as r, i (i)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <div
-            class="result-row"
-            class:selected={i === cursorIndex}
+            class={['result-row', { selected: i === cursorIndex }]}
             onclick={() => activateResult(i)}
             onmouseenter={() => { cursorIndex = i; }}
             role="option"

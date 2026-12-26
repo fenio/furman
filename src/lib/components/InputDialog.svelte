@@ -45,7 +45,7 @@
     <div class="dialog-body">
       <input
         type={inputType}
-        use:revealSecret={inputType === 'password'}
+        {@attach revealSecret(inputType === 'password')}
         class="dialog-input"
        
         bind:value={inputValue}

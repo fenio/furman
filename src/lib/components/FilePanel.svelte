@@ -562,9 +562,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
-  class="file-panel no-select"
-  class:active={isActive}
-  class:drag-over={isDragOver}
+  class={['file-panel no-select', { active: isActive, 'drag-over': isDragOver }]}
   role="region"
   onclick={() => onActivate?.()}
   ondragover={(e) => {
@@ -596,7 +594,7 @@
   }}
 >
   <!-- Header: breadcrumb path -->
-  <div class="panel-header" class:has-s3-disconnect={panel.backend === 's3' || panel.backend === 'sftp'}>
+  <div class={['panel-header', { 'has-s3-disconnect': panel.backend === 's3' || panel.backend === 'sftp' }]}>
     {#if panel.backend === 's3'}
       <button class="s3-disconnect" onclick={() => panel.disconnectS3(homePath)} title="Disconnect from S3">
         &times;
@@ -638,8 +636,7 @@
           <div class="branch-picker" bind:this={branchPickerEl}>
             {#each branchList as branch (branch)}
               <button
-                class="branch-option"
-                class:current={branch === panel.gitInfo?.branch}
+                class={['branch-option', { current: branch === panel.gitInfo?.branch }]}
                 onclick={() => handleBranchSelect(branch)}
               >
                 {branch}
@@ -727,8 +724,7 @@
       </button>
     {/if}
     <button
-      class="sidebar-toggle"
-      class:active={sidebarState.visible}
+      class={['sidebar-toggle', { active: sidebarState.visible }]}
       onclick={(e) => {
         e.stopPropagation();
         sidebarState.toggle();
@@ -743,8 +739,7 @@
       </svg>
     </button>
     <button
-      class="layout-toggle"
-      class:active={appState.layoutMode === 'dual'}
+      class={['layout-toggle', { active: appState.layoutMode === 'dual' }]}
       onclick={(e) => {
         e.stopPropagation();
         appState.toggleLayout();
@@ -774,8 +769,7 @@
       </svg>
     </button>
     <button
-      class="preview-toggle"
-      class:active={previewState.visible}
+      class={['preview-toggle', { active: previewState.visible }]}
       onclick={() => previewState.toggle()}
       title={previewState.visible ? 'Hide preview (Alt+P)' : 'Show preview (Alt+P)'}
       aria-label={previewState.visible ? 'Hide preview' : 'Show preview'}
@@ -801,7 +795,7 @@
   <!-- svelte-ignore a11y_interactive_supports_focus -->
   <div class="column-headers" role="row" oncontextmenu={handleColumnHeaderContextMenu}>
     {#each activeColumns as col (col.id)}
-      {@const sortF = isS3 && col.s3SortField ? col.s3SortField : col.sortField}
+      {const sortF = $derived(isS3 && col.s3SortField ? col.s3SortField : col.sortField)}
       <button class="col-header" style="flex:{col.flex};text-align:{col.textAlign}{col.id === 'size' ? ';padding-right:1ch' : ''}" onclick={() => handleColumnClick(sortF)}>
         {isS3 && col.s3Label ? col.s3Label : col.label}{sortIndicator(sortF)}
       </button>
@@ -870,8 +864,7 @@
     {/if}
   {:else}
   <div
-    class="file-list"
-    class:icon-grid={panel.viewMode === 'icon'}
+    class={['file-list', { 'icon-grid': panel.viewMode === 'icon' }]}
     bind:this={listContainer}
     role="list"
     style={panel.viewMode === 'icon' ? `--row-height: ${ROW_HEIGHT}px; --icon-size: ${appState.iconSize}px; --grid-min: ${appState.iconSize + 32}px` : `--row-height: ${ROW_HEIGHT}px`}
@@ -888,7 +881,7 @@
       <div style="height: {iconTotalHeight}px; position: relative;">
         <div style="position: absolute; top: {iconOffsetY}px; left: 0; right: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--grid-min, 80px), 1fr)); gap: 4px; padding: 0 8px;">
           {#each iconVisibleEntries as entry, vi (entry.path)}
-            {@const i = iconStartIndex + vi}
+            {const i = $derived(iconStartIndex + vi)}
             <FileIcon
               {entry}
               isSelected={panel.selectedPaths.has(entry.path)}
@@ -912,7 +905,7 @@
       <div style="height: {totalHeight}px; position: relative;">
         <div style="position: absolute; top: 0; left: 0; right: 0; transform: translateY({offsetY}px);">
           {#each visibleEntries as entry, vi (entry.path)}
-            {@const i = startIndex + vi}
+            {const i = $derived(startIndex + vi)}
             <FileRow
               {entry}
               isSelected={panel.selectedPaths.has(entry.path)}

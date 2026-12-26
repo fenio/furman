@@ -375,7 +375,7 @@
 {/if}
 
 {#if message}
-  <div class="ap-message" class:ap-error={message.startsWith('Error')}>
+  <div class={['ap-message', { 'ap-error': message.startsWith('Error') }]}>
     {message}
   </div>
 {/if}

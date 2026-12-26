@@ -186,7 +186,7 @@
   }
 </script>
 
-<div class="xterm-container" class:visible={ready} bind:this={containerEl}></div>
+<div class={['xterm-container', { visible: ready }]} bind:this={containerEl}></div>
 
 <style>
   .xterm-container {

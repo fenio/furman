@@ -335,7 +335,7 @@
 {/if}
 
 {#if message}
-  <div class="notif-message" class:notif-error={message.startsWith('Error')}>
+  <div class={['notif-message', { 'notif-error': message.startsWith('Error') }]}>
     {message}
   </div>
 {/if}

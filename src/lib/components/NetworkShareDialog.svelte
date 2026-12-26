@@ -51,7 +51,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="share-dialog" class:embedded onkeydown={handleKeydown} role="form">
+<div class={['share-dialog', { embedded }]} onkeydown={handleKeydown} role="form">
   <div class="main-body">
     <div class="conn-tab-bar">
       <button class="conn-tab-btn active">Network Share</button>
@@ -99,7 +99,7 @@
       </div>
       <div class="field">
         <label for="share-password">Password <span class="optional">(optional)</span></label>
-        <input id="share-password" type="password" use:revealSecret bind:value={password} placeholder="Enter password" />
+        <input id="share-password" type="password" {@attach revealSecret()} bind:value={password} placeholder="Enter password" />
       </div>
     {:else}
       <div class="hint-msg">

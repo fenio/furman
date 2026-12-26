@@ -304,7 +304,7 @@
               {#if rule.priority !== null}
                 <span class="repl-priority">P{rule.priority}</span>
               {/if}
-              <span class="repl-badge" class:enabled={rule.status === 'Enabled'} class:disabled={rule.status !== 'Enabled'}>
+              <span class={['repl-badge', { enabled: rule.status === 'Enabled', disabled: rule.status !== 'Enabled' }]}>
                 {rule.status}
               </span>
               {#if rule.delete_marker_replication}
@@ -334,7 +334,7 @@
 {/if}
 
 {#if message}
-  <div class="repl-message" class:repl-error={message.startsWith('Error')}>
+  <div class={['repl-message', { 'repl-error': message.startsWith('Error') }]}>
     {message}
   </div>
 {/if}

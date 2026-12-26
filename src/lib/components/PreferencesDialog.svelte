@@ -49,10 +49,10 @@
   <div class="dialog-box">
     <div class="dialog-title">Preferences</div>
     <div class="tab-bar">
-      <button class="tab-btn" class:active={activeTab === 'general'} onclick={() => { activeTab = 'general'; }}>General</button>
-      <button class="tab-btn" class:active={activeTab === 'appearance'} onclick={() => { activeTab = 'appearance'; }}>Appearance</button>
-      <button class="tab-btn" class:active={activeTab === 'network'} onclick={() => { activeTab = 'network'; }}>Network</button>
-      <button class="tab-btn" class:active={activeTab === 'terminal'} onclick={() => { activeTab = 'terminal'; }}>Terminal</button>
+      <button class={['tab-btn', { active: activeTab === 'general' }]} onclick={() => { activeTab = 'general'; }}>General</button>
+      <button class={['tab-btn', { active: activeTab === 'appearance' }]} onclick={() => { activeTab = 'appearance'; }}>Appearance</button>
+      <button class={['tab-btn', { active: activeTab === 'network' }]} onclick={() => { activeTab = 'network'; }}>Network</button>
+      <button class={['tab-btn', { active: activeTab === 'terminal' }]} onclick={() => { activeTab = 'terminal'; }}>Terminal</button>
     </div>
     <div class="dialog-body">
 
@@ -186,7 +186,7 @@
           <span class="pref-label">Icon Size</span>
           <div class="radio-group">
             {#each sizes as s (s.value)}
-              <label class="radio-label" class:active={appState.iconSize === s.value}>
+              <label class={['radio-label', { active: appState.iconSize === s.value }]}>
                 <input
                   type="radio"
                   name="iconSize"

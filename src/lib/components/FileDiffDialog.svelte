@@ -41,7 +41,7 @@
     {:else}
       <div class="diff-content" aria-label="Unified file diff">
         {#each rows as row, index (index)}
-          <div class="diff-line" class:added={row.kind === 'added'} class:removed={row.kind === 'removed'}>
+          <div class={['diff-line', { added: row.kind === 'added', removed: row.kind === 'removed' }]}>
             <span class="line-number">{row.left ?? ''}</span><span class="line-number">{row.right ?? ''}</span>
             <span class="marker">{row.kind === 'added' ? '+' : row.kind === 'removed' ? '−' : ' '}</span><span class="line-text">{row.text}</span>
           </div>

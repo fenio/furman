@@ -158,14 +158,12 @@
       <!-- Tab bar -->
       <div class="tab-bar">
         <button
-          class="tab-btn"
-          class:active={activeTab === 'permissions'}
+          class={['tab-btn', { active: activeTab === 'permissions' }]}
           onclick={() => activeTab = 'permissions'}
         >Permissions</button>
         {#if backend === 'local'}
           <button
-            class="tab-btn"
-            class:active={activeTab === 'dates'}
+            class={['tab-btn', { active: activeTab === 'dates' }]}
             onclick={() => activeTab = 'dates'}
           >Dates</button>
         {/if}
@@ -189,7 +187,7 @@
                 <div class="rwx-row">
                   <span class="rwx-label">{rowLabel}</span>
                   {#each permBits.filter((b) => b.row === rowLabel) as pb (pb.bit)}
-                    <label class="rwx-checkbox" class:checked={hasBit(pb.bit)}>
+                    <label class={['rwx-checkbox', { checked: hasBit(pb.bit) }]}>
                       <input
                         type="checkbox"
                         checked={hasBit(pb.bit)}

@@ -183,7 +183,7 @@
     <button type="button" onclick={reviewExecution} disabled={!!busy || !session.preview.can_review_execution}>{guided ? 'Review transfer (recheck files, no uploads)' : 'Recheck for execution review (reads only)'}</button>
   {/if}
   {#if session?.execution_review}
-    {@const review = session.execution_review}
+    {const review = $derived(session.execution_review)}
     <fieldset disabled={!!busy}>
       <legend>{guided ? 'Approve this transfer once' : 'Single-use guarded execution approval'}</legend>
       <p>Source root: {review.source} → destination: {review.destination}. Saved revision {review.preview.revision}, policy {review.preview.policy}; {review.preview.files} guarded writes, {review.preview.bytes} bytes, {review.preview.skipped} selected existing files skipped. Exclusions: {review.exclusions.join(', ') || '(none)'}. All {review.preview.entries.length} exact mappings are shown below; unselected files are not included. Non-sliding lease: {review.preview.expires_seconds}s at last check.</p>

@@ -131,7 +131,7 @@
     <div class="spacer" style:height={`${totalHeight}px`}>
       <div class="visible" style:transform={`translateY(${offsetY}px)`}>
         {#each visibleEntries as entry (entry.id)}
-          <div class:selected={selected.has(entry.id)} class="row">
+          <div class={['row', { selected: selected.has(entry.id) }]}>
             <span>{entry.name}</span>
             <span>{entry.isDirectory ? '--' : entry.size.toLocaleString()}</span>
             <span>{entry.modified}</span>

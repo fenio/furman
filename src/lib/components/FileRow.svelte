@@ -227,7 +227,7 @@
   {ondblclick}
   {oncontextmenu}
 >
-  <span class="col-icon" class:dir-icon={entry.is_dir && entry.name !== '..'}>{icon}</span>
+  <span class={['col-icon', { 'dir-icon': entry.is_dir && entry.name !== '..' }]}>{icon}</span>
   {#if entry.git_status}
     <span class="col-git {gitBadgeClass}">{entry.git_status}</span>
   {/if}

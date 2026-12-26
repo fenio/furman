@@ -200,7 +200,7 @@
           {#each rows.slice(start, end) as row, i (start + i)}
             <tr aria-rowindex={start + i + 2} style="height: {ROW_HEIGHT}px">
               {#each preview.columns as _, c (c)}
-                <td class:null={row[c] === null} title={row[c]}>{row[c] === null ? 'NULL' : row[c]}</td>
+                <td class={{ null: row[c] === null }} title={row[c]}>{row[c] === null ? 'NULL' : row[c]}</td>
               {/each}
             </tr>
           {/each}

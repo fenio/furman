@@ -132,12 +132,7 @@
     {/if}
     {#each transfersState.transfers as t (t.id)}
       <div
-        class="transfer-item"
-        class:is-failed={t.status === 'failed'}
-        class:is-cancelled={t.status === 'cancelled'}
-        class:is-completed={t.status === 'completed'}
-        class:is-paused={t.status === 'paused'}
-        class:is-queued={t.status === 'queued'}
+        class={['transfer-item', { 'is-failed': t.status === 'failed', 'is-cancelled': t.status === 'cancelled', 'is-completed': t.status === 'completed', 'is-paused': t.status === 'paused', 'is-queued': t.status === 'queued' }]}
       >
         <div class="transfer-label" title={t.sources.join(', ')}>
           {transferLabel(t)}

@@ -190,13 +190,13 @@
 </script>
 
 {#if sidebarState.visible}
-  <div class="sidebar no-select" class:kb-active={sidebarState.focused}>
+  <div class={['sidebar no-select', { 'kb-active': sidebarState.focused }]}>
     <!-- Favorites -->
     <div class="section">
       <div class="section-header">FAVORITES</div>
       {#each sidebarState.favorites as fav, i (fav.path)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div class="sidebar-item" class:focused={isFocused(i)} onclick={() => navigateLocal(fav.path)} role="button" tabindex="-1">
+        <div class={['sidebar-item', { focused: isFocused(i) }]} onclick={() => navigateLocal(fav.path)} role="button" tabindex="-1">
           <span class="item-name">{fav.name}</span>
           <button
             class="rename-btn"
@@ -211,7 +211,7 @@
           >&times;</button>
         </div>
       {/each}
-      <button class="sidebar-item add-btn" class:focused={isFocused(favCount)} onclick={addCurrentAsFavorite}>
+      <button class={['sidebar-item add-btn', { focused: isFocused(favCount) }]} onclick={addCurrentAsFavorite}>
         + Add Current
       </button>
     </div>
@@ -221,7 +221,7 @@
       <div class="section-header">WORKSPACES</div>
       {#each workspacesState.workspaces as ws, i (ws.name)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div class="sidebar-item" class:focused={isFocused(wsBase + i)} onclick={() => navigateWorkspace(ws)} role="button" tabindex="-1">
+        <div class={['sidebar-item', { focused: isFocused(wsBase + i) }]} onclick={() => navigateWorkspace(ws)} role="button" tabindex="-1">
           <span class="item-name">{ws.name}</span>
           <button
             class="remove-btn"
@@ -230,7 +230,7 @@
           >&times;</button>
         </div>
       {/each}
-      <button class="sidebar-item add-btn" class:focused={isFocused(wsBase + wsCount)} onclick={saveCurrentWorkspace}>
+      <button class={['sidebar-item add-btn', { focused: isFocused(wsBase + wsCount) }]} onclick={saveCurrentWorkspace}>
         + Save Current
       </button>
     </div>
@@ -241,7 +241,7 @@
         <div class="section-header">S3 BOOKMARKS</div>
         {#each s3BookmarksState.bookmarks as bm, i (bm.id)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
-          <div class="sidebar-item" class:focused={isFocused(bmBase + i)} onclick={() => navigateBookmark(bm)} role="button" tabindex="-1">
+          <div class={['sidebar-item', { focused: isFocused(bmBase + i) }]} onclick={() => navigateBookmark(bm)} role="button" tabindex="-1">
             <span class="item-name">{bm.name}</span>
             <button
               class="remove-btn"
@@ -259,7 +259,7 @@
         <div class="section-header">SFTP BOOKMARKS</div>
         {#each sftpBookmarksState.bookmarks as bm, i (bm.id)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
-          <div class="sidebar-item" class:focused={isFocused(sftpBmBase + i)} onclick={() => navigateSftpBookmark(bm)} role="button" tabindex="-1">
+          <div class={['sidebar-item', { focused: isFocused(sftpBmBase + i) }]} onclick={() => navigateSftpBookmark(bm)} role="button" tabindex="-1">
             <span class="item-name">{bm.name}</span>
             <button
               class="remove-btn"
@@ -279,7 +279,7 @@
       {:else}
         {#each sidebarState.volumes as vol, i (vol.mount_point)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
-          <div class="sidebar-item" class:focused={isFocused(volBase + i)} onclick={() => navigateLocal(vol.mount_point)} role="button" tabindex="-1">
+          <div class={['sidebar-item', { focused: isFocused(volBase + i) }]} onclick={() => navigateLocal(vol.mount_point)} role="button" tabindex="-1">
             <span class="item-name">{vol.name || vol.mount_point}</span>
             <span class="item-detail">{formatSize(vol.free_space)} free</span>
             {#if vol.ejectable}
@@ -300,7 +300,7 @@
       <div class="section">
         <div class="section-header">S3</div>
         {#each s3Connections as conn, i (conn.connectionId)}
-          <button class="sidebar-item" class:focused={isFocused(s3Base + i)} onclick={() => navigateS3(conn.panel, conn.bucket)}>
+          <button class={['sidebar-item', { focused: isFocused(s3Base + i) }]} onclick={() => navigateS3(conn.panel, conn.bucket)}>
             <span class="item-name">{conn.bucket}</span>
             <span class="item-detail">{conn.panel} panel</span>
           </button>
@@ -313,7 +313,7 @@
       <div class="section">
         <div class="section-header">SFTP</div>
         {#each sftpConnections as conn, i (conn.connectionId)}
-          <button class="sidebar-item" class:focused={isFocused(sftpBase + i)} onclick={() => navigateSftp(conn.panel, conn.host, conn.port)}>
+          <button class={['sidebar-item', { focused: isFocused(sftpBase + i) }]} onclick={() => navigateSftp(conn.panel, conn.host, conn.port)}>
             <span class="item-name">{conn.host}</span>
             <span class="item-detail">{conn.panel} panel</span>
           </button>
@@ -323,7 +323,7 @@
 
     <!-- Theme toggle -->
     <div class="section theme-section">
-      <button class="sidebar-item theme-toggle" class:focused={isFocused(themeIdx)} onclick={() => appState.toggleTheme()}>
+      <button class={['sidebar-item theme-toggle', { focused: isFocused(themeIdx) }]} onclick={() => appState.toggleTheme()}>
         {#if appState.theme === 'dark'}
           <span class="theme-icon">☀</span>
           <span class="item-name">Light Mode</span>

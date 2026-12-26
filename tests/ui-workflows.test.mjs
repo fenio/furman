@@ -267,7 +267,7 @@ test('credential eye toggles visibility without altering values or submitting', 
   globalThis.MutationObserver = class { constructor(callback) { observed = callback; } observe() {} disconnect() {} };
   try {
     const input = new Element();
-    const action = revealSecret(input);
+    const cleanup = revealSecret()(input);
     const button = created[1];
     assert.equal(button.type, 'button');
     assert.equal(button.attributes['aria-pressed'], 'false');
@@ -276,9 +276,9 @@ test('credential eye toggles visibility without altering values or submitting', 
     assert.equal(input.value, '  original-secret  ');
     assert.equal(button.attributes['aria-pressed'], 'true');
     input.disabled = true; observed(); assert.equal(button.disabled, true);
-    action.destroy(); assert.equal(input.type, 'password');
+    cleanup(); assert.equal(input.type, 'password');
     const count = created.length;
-    revealSecret(new Element(), false);
+    assert.equal(revealSecret(false)(new Element()), undefined);
     assert.equal(created.length, count);
   } finally {
     globalThis.document = previousDocument;

@@ -166,8 +166,7 @@
     <div class="tab-bar">
       {#each tabs as tab (tab.id)}
         <button
-          class="tab-btn"
-          class:active={activeTab === tab.id}
+          class={['tab-btn', { active: activeTab === tab.id }]}
           onclick={() => { activeTab = tab.id; }}
         >{tab.label}</button>
       {/each}

@@ -1590,8 +1590,8 @@
         <!-- Tab bar for local files (only when model metadata is available) -->
         {#if modelMetadata || modelLoading}
           <div class="tab-bar">
-            <button class="tab-btn" class:active={localTab === 'general'} onclick={() => { localTab = 'general'; }}>General</button>
-            <button class="tab-btn" class:active={localTab === 'model'} onclick={() => { localTab = 'model'; }}>Model</button>
+            <button class={['tab-btn', { active: localTab === 'general' }]} onclick={() => { localTab = 'general'; }}>General</button>
+            <button class={['tab-btn', { active: localTab === 'model' }]} onclick={() => { localTab = 'model'; }}>Model</button>
           </div>
         {/if}
 
@@ -1648,7 +1648,7 @@
                 <div class="rwx-row">
                   <span class="rwx-label">{rowLabel}</span>
                   {#each permBits.filter((b) => b.row === rowLabel) as pb (pb.bit)}
-                    <label class="rwx-checkbox" class:checked={hasBit(pb.bit)}>
+                    <label class={['rwx-checkbox', { checked: hasBit(pb.bit) }]}>
                       <input
                         type="checkbox"
                         checked={hasBit(pb.bit)}
@@ -1731,7 +1731,7 @@
               </table>
               <div class="gpu-tier-grid">
                 {#each vramEstimate.gpuFit as gpu (gpu.tier)}
-                  <div class="gpu-tier" class:gpu-tier-fits={gpu.fits} class:gpu-tier-no={!gpu.fits}>
+                  <div class={['gpu-tier', { 'gpu-tier-fits': gpu.fits, 'gpu-tier-no': !gpu.fits }]}>
                     <span class="gpu-tier-icon">{gpu.fits ? '\u2713' : '\u2717'}</span>
                     <span class="gpu-tier-label">{gpu.tier} GB</span>
                   </div>
@@ -1740,11 +1740,11 @@
             {/if}
 
             <!-- Metadata KV (filtered: hide keys already shown above) -->
-            {@const metaFilteredKeys = new Set([
+            {const metaFilteredKeys = $derived(new Set([
               'general.architecture', 'general.name', 'general.description', 'general.file_type',
-            ])}
-            {@const metaArchPrefix = modelMetadata.architecture ? modelMetadata.architecture + '.' : ''}
-            {@const filteredMeta = Object.entries(modelMetadata.metadata)
+            ]))}
+            {const metaArchPrefix = $derived(modelMetadata.architecture ? modelMetadata.architecture + '.' : '')}
+            {const filteredMeta = $derived(Object.entries(modelMetadata.metadata)
               .filter(([k]) => !metaFilteredKeys.has(k)
                 && !(metaArchPrefix && (k === metaArchPrefix + 'context_length'
                   || k === metaArchPrefix + 'embedding_length'
@@ -1752,7 +1752,7 @@
                   || k === metaArchPrefix + 'attention.head_count'
                   || k === metaArchPrefix + 'attention.head_count_kv'))
                 && k !== 'tokenizer.ggml.tokens')
-              .sort((a, b) => a[0].localeCompare(b[0]))}
+              .sort((a, b) => a[0].localeCompare(b[0])))}
             {#if filteredMeta.length > 0}
               <div class="section-title">Metadata ({filteredMeta.length})</div>
               <div class="model-kv-section">
@@ -1770,9 +1770,9 @@
               <div class="section-title tensor-section-header">
                 <span>Tensors ({modelMetadata.tensor_count.toLocaleString()})</span>
                 <div class="tensor-view-toggle">
-                  <button class="tensor-toggle-btn" class:active={tensorViewMode === 'type'} onclick={() => { tensorViewMode = 'type'; }}>By Type</button>
-                  <button class="tensor-toggle-btn" class:active={tensorViewMode === 'layer'} onclick={() => { tensorViewMode = 'layer'; }}>By Layer</button>
-                  <button class="tensor-toggle-btn" class:active={tensorViewMode === 'list'} onclick={() => { tensorViewMode = 'list'; }}>List</button>
+                  <button class={['tensor-toggle-btn', { active: tensorViewMode === 'type' }]} onclick={() => { tensorViewMode = 'type'; }}>By Type</button>
+                  <button class={['tensor-toggle-btn', { active: tensorViewMode === 'layer' }]} onclick={() => { tensorViewMode = 'layer'; }}>By Layer</button>
+                  <button class={['tensor-toggle-btn', { active: tensorViewMode === 'list' }]} onclick={() => { tensorViewMode = 'list'; }}>List</button>
                 </div>
               </div>
 
@@ -1876,12 +1876,12 @@
         {/if}
 
         <div class="tab-bar">
-          <button class="tab-btn" class:active={objectTab === 'general'} onclick={() => { objectTab = 'general'; }}>General</button>
+          <button class={['tab-btn', { active: objectTab === 'general' }]} onclick={() => { objectTab = 'general'; }}>General</button>
           {#if caps.objectMetadata || caps.objectTags}
-            <button class="tab-btn" class:active={objectTab === 'metadata'} onclick={() => { objectTab = 'metadata'; loadMetadata(); loadObjectTags(); }}>Metadata</button>
+            <button class={['tab-btn', { active: objectTab === 'metadata' }]} onclick={() => { objectTab = 'metadata'; loadMetadata(); loadObjectTags(); }}>Metadata</button>
           {/if}
           {#if caps.versioning}
-            <button class="tab-btn" class:active={objectTab === 'versions'} onclick={() => { objectTab = 'versions'; loadVersions(); }}>Versions</button>
+            <button class={['tab-btn', { active: objectTab === 'versions' }]} onclick={() => { objectTab = 'versions'; loadVersions(); }}>Versions</button>
           {/if}
         </div>
 
@@ -1905,7 +1905,7 @@
               </button>
             </div>
             {#if classMessage}
-              <div class="sc-message" class:sc-error={classMessage.startsWith('Error')}>{classMessage}</div>
+              <div class={['sc-message', { 'sc-error': classMessage.startsWith('Error') }]}>{classMessage}</div>
             {/if}
           </div>
           {:else}
@@ -1937,7 +1937,7 @@
                 </button>
               </div>
               {#if restoreMessage}
-                <div class="sc-message" class:sc-error={restoreMessage.startsWith('Error')}>{restoreMessage}</div>
+                <div class={['sc-message', { 'sc-error': restoreMessage.startsWith('Error') }]}>{restoreMessage}</div>
               {/if}
             </div>
           {/if}
@@ -1962,7 +1962,7 @@
                 </button>
               </div>
               {#if presignUrl}
-                <div class="presign-result" class:sc-error={presignUrl.startsWith('Error')}>
+                <div class={['presign-result', { 'sc-error': presignUrl.startsWith('Error') }]}>
                   {#if !presignUrl.startsWith('Error')}
                     <input class="presign-url" type="text" readonly value={presignUrl} onclick={(e) => (e.target as HTMLInputElement).select()} />
                     <button class="dialog-btn copy-btn" onclick={copyPresignUrl}>
@@ -2020,7 +2020,7 @@
                       {savingObjRetention ? 'Applying...' : 'Apply'}
                     </button>
                     {#if objRetentionMessage}
-                      <span class="sc-message" class:sc-error={objRetentionMessage.startsWith('Error')}>{objRetentionMessage}</span>
+                      <span class={['sc-message', { 'sc-error': objRetentionMessage.startsWith('Error') }]}>{objRetentionMessage}</span>
                     {/if}
                   </div>
                 </div>
@@ -2044,7 +2044,7 @@
                   </button>
                 </div>
                 {#if objLegalHoldMessage}
-                  <div class="sc-message" class:sc-error={objLegalHoldMessage.startsWith('Error')}>{objLegalHoldMessage}</div>
+                  <div class={['sc-message', { 'sc-error': objLegalHoldMessage.startsWith('Error') }]}>{objLegalHoldMessage}</div>
                 {/if}
               {/if}
             </div>
@@ -2132,7 +2132,7 @@
                       </button>
                     {/if}
                     {#if objTagsMessage}
-                      <span class="sc-message" class:sc-error={objTagsMessage.startsWith('Error')}>{objTagsMessage}</span>
+                      <span class={['sc-message', { 'sc-error': objTagsMessage.startsWith('Error') }]}>{objTagsMessage}</span>
                     {/if}
                   </div>
                   {#if objectTags.length >= 10}
@@ -2159,7 +2159,7 @@
                   <thead><tr><th scope="col">Version ID</th><th scope="col">Modified</th><th scope="col" class="numeric">Size</th><th scope="col">Status</th><th scope="col" class="actions-heading">Actions</th></tr></thead>
                   <tbody>
                   {#each versions as ver (ver.version_id)}
-                    <tr class:version-latest={ver.is_latest} class:version-delete-marker={ver.is_delete_marker}>
+                    <tr class={{ 'version-latest': ver.is_latest, 'version-delete-marker': ver.is_delete_marker }}>
                       <td><span class="object-version-id" title={ver.version_id}>{ver.version_id}</span></td>
                       <td class="version-date">{formatDate(ver.modified, appState.dateFormat)}</td>
                       <td class="numeric" title={ver.is_delete_marker ? 'Delete marker: no payload' : `${ver.size.toLocaleString()} bytes`}>{ver.is_delete_marker ? '—' : formatSize(ver.size)}</td>
@@ -2218,33 +2218,33 @@
 
         {#if s3IsBucketRoot}
           <div class="tab-bar">
-            <button class="tab-btn" class:active={bucketTab === 'general'} onclick={() => { bucketTab = 'general'; }}>General</button>
+            <button class={['tab-btn', { active: bucketTab === 'general' }]} onclick={() => { bucketTab = 'general'; }}>General</button>
             {#if caps.publicAccessBlock || caps.bucketPolicy}
-              <button class="tab-btn" class:active={bucketTab === 'security'} onclick={() => { bucketTab = 'security'; }}>Security</button>
+              <button class={['tab-btn', { active: bucketTab === 'security' }]} onclick={() => { bucketTab = 'security'; }}>Security</button>
             {/if}
             {#if caps.cors}
-              <button class="tab-btn" class:active={bucketTab === 'cors'} onclick={() => { bucketTab = 'cors'; }}>CORS</button>
+              <button class={['tab-btn', { active: bucketTab === 'cors' }]} onclick={() => { bucketTab = 'cors'; }}>CORS</button>
             {/if}
             {#if caps.acl}
-              <button class="tab-btn" class:active={bucketTab === 'acl'} onclick={() => { bucketTab = 'acl'; }}>ACL</button>
+              <button class={['tab-btn', { active: bucketTab === 'acl' }]} onclick={() => { bucketTab = 'acl'; }}>ACL</button>
             {/if}
             {#if caps.lifecycleRules || caps.multipartUploadCleanup}
-              <button class="tab-btn" class:active={bucketTab === 'lifecycle'} onclick={() => { bucketTab = 'lifecycle'; }}>Lifecycle</button>
+              <button class={['tab-btn', { active: bucketTab === 'lifecycle' }]} onclick={() => { bucketTab = 'lifecycle'; }}>Lifecycle</button>
             {/if}
             {#if caps.cloudfront}
-              <button class="tab-btn" class:active={bucketTab === 'cdn'} onclick={() => { bucketTab = 'cdn'; }}>CDN</button>
+              <button class={['tab-btn', { active: bucketTab === 'cdn' }]} onclick={() => { bucketTab = 'cdn'; }}>CDN</button>
             {/if}
             {#if caps.inventory}
-              <button class="tab-btn" class:active={bucketTab === 'inventory'} onclick={() => { bucketTab = 'inventory'; }}>Inventory</button>
+              <button class={['tab-btn', { active: bucketTab === 'inventory' }]} onclick={() => { bucketTab = 'inventory'; }}>Inventory</button>
             {/if}
             {#if caps.replication}
-              <button class="tab-btn" class:active={bucketTab === 'replication'} onclick={() => { bucketTab = 'replication'; }}>Replication</button>
+              <button class={['tab-btn', { active: bucketTab === 'replication' }]} onclick={() => { bucketTab = 'replication'; }}>Replication</button>
             {/if}
             {#if caps.eventNotifications}
-              <button class="tab-btn" class:active={bucketTab === 'notifications'} onclick={() => { bucketTab = 'notifications'; }}>Notifications</button>
+              <button class={['tab-btn', { active: bucketTab === 'notifications' }]} onclick={() => { bucketTab = 'notifications'; }}>Notifications</button>
             {/if}
             {#if caps.accessPoints}
-              <button class="tab-btn" class:active={bucketTab === 'accesspoints'} onclick={() => { bucketTab = 'accesspoints'; }}>Access Points</button>
+              <button class={['tab-btn', { active: bucketTab === 'accesspoints' }]} onclick={() => { bucketTab = 'accesspoints'; }}>Access Points</button>
             {/if}
           </div>
 
@@ -2279,7 +2279,7 @@
                 {/if}
               </div>
               {#if versioningMessage}
-                <div class="sc-message" class:sc-error={versioningMessage.startsWith('Error')}>{versioningMessage}</div>
+                <div class={['sc-message', { 'sc-error': versioningMessage.startsWith('Error') }]}>{versioningMessage}</div>
               {/if}
             {/if}
           </div>
@@ -2338,7 +2338,7 @@
                       {savingObjectLock ? 'Saving...' : 'Save'}
                     </button>
                     {#if objectLockMessage}
-                      <span class="sc-message" class:sc-error={objectLockMessage.startsWith('Error')}>{objectLockMessage}</span>
+                      <span class={['sc-message', { 'sc-error': objectLockMessage.startsWith('Error') }]}>{objectLockMessage}</span>
                     {/if}
                   </div>
                 {/if}
@@ -2399,7 +2399,7 @@
                     {savingEncryption ? 'Saving...' : 'Save'}
                   </button>
                   {#if encryptionMessage}
-                    <span class="sc-message" class:sc-error={encryptionMessage.startsWith('Error')}>{encryptionMessage}</span>
+                    <span class={['sc-message', { 'sc-error': encryptionMessage.startsWith('Error') }]}>{encryptionMessage}</span>
                   {/if}
                 </div>
               </div>
@@ -2438,7 +2438,7 @@
                     {savingWebsite ? 'Saving...' : 'Save'}
                   </button>
                   {#if websiteMessage}
-                    <span class="sc-message" class:sc-error={websiteMessage.startsWith('Error')}>{websiteMessage}</span>
+                    <span class={['sc-message', { 'sc-error': websiteMessage.startsWith('Error') }]}>{websiteMessage}</span>
                   {/if}
                 </div>
               </div>
@@ -2464,7 +2464,7 @@
                 </button>
               </div>
               {#if requesterPaysMessage}
-                <div class="sc-message" class:sc-error={requesterPaysMessage.startsWith('Error')}>{requesterPaysMessage}</div>
+                <div class={['sc-message', { 'sc-error': requesterPaysMessage.startsWith('Error') }]}>{requesterPaysMessage}</div>
               {/if}
             {/if}
           </div>
@@ -2492,7 +2492,7 @@
                     {savingOwnership ? 'Saving...' : 'Save'}
                   </button>
                   {#if ownershipMessage}
-                    <span class="sc-message" class:sc-error={ownershipMessage.startsWith('Error')}>{ownershipMessage}</span>
+                    <span class={['sc-message', { 'sc-error': ownershipMessage.startsWith('Error') }]}>{ownershipMessage}</span>
                   {/if}
                 </div>
               </div>
@@ -2531,7 +2531,7 @@
                     {savingLogging ? 'Saving...' : 'Save'}
                   </button>
                   {#if loggingMessage}
-                    <span class="sc-message" class:sc-error={loggingMessage.startsWith('Error')}>{loggingMessage}</span>
+                    <span class={['sc-message', { 'sc-error': loggingMessage.startsWith('Error') }]}>{loggingMessage}</span>
                   {/if}
                 </div>
               </div>
@@ -2573,7 +2573,7 @@
                     </button>
                   {/if}
                   {#if publicAccessMessage}
-                    <span class="sc-message" class:sc-error={publicAccessMessage.startsWith('Error')}>{publicAccessMessage}</span>
+                    <span class={['sc-message', { 'sc-error': publicAccessMessage.startsWith('Error') }]}>{publicAccessMessage}</span>
                   {/if}
                 </div>
               </div>
@@ -2608,7 +2608,7 @@
                       </button>
                     {/if}
                     {#if bucketTagsMessage}
-                      <span class="sc-message" class:sc-error={bucketTagsMessage.startsWith('Error')}>{bucketTagsMessage}</span>
+                      <span class={['sc-message', { 'sc-error': bucketTagsMessage.startsWith('Error') }]}>{bucketTagsMessage}</span>
                     {/if}
                   </div>
                 </div>
@@ -2626,7 +2626,7 @@
               {:else}
                 <div class="tag-editor">
                   {#each lifecycleRules as rule, i (i)}
-                    <div class="lifecycle-rule" class:lifecycle-disabled={!rule.enabled}>
+                    <div class={['lifecycle-rule', { 'lifecycle-disabled': !rule.enabled }]}>
                       <div class="lifecycle-rule-header">
                         <label class="lifecycle-enabled-label">
                           <input type="checkbox" bind:checked={rule.enabled} onchange={() => { lifecycleRules = [...lifecycleRules]; }} />
@@ -2768,7 +2768,7 @@
                       </button>
                     {/if}
                     {#if lifecycleMessage}
-                      <span class="sc-message" class:sc-error={lifecycleMessage.startsWith('Error')}>{lifecycleMessage}</span>
+                      <span class={['sc-message', { 'sc-error': lifecycleMessage.startsWith('Error') }]}>{lifecycleMessage}</span>
                     {/if}
                   </div>
                 </div>
@@ -2849,7 +2849,7 @@
                           <span class="meta-label" id={`cors-methods-label-${i}`}>Allowed Methods</span>
                           <div class="cors-methods" role="group" aria-labelledby={`cors-methods-label-${i}`}>
                           {#each corsMethods as method (method)}
-                            <button type="button" class="cors-method" class:checked={rule.allowed_methods.includes(method)} aria-pressed={rule.allowed_methods.includes(method)} onclick={() => toggleCorsMethod(i, method)}>
+                            <button type="button" class={['cors-method', { checked: rule.allowed_methods.includes(method) }]} aria-pressed={rule.allowed_methods.includes(method)} onclick={() => toggleCorsMethod(i, method)}>
                               {method}
                             </button>
                           {/each}
@@ -2913,7 +2913,7 @@
                       </button>
                     {/if}
                     {#if corsMessage}
-                      <span class="sc-message" class:sc-error={corsMessage.startsWith('Error')}>{corsMessage}</span>
+                      <span class={['sc-message', { 'sc-error': corsMessage.startsWith('Error') }]}>{corsMessage}</span>
                     {/if}
                   </div>
                 </div>
@@ -2951,7 +2951,7 @@
                       </button>
                     {/if}
                     {#if policyMessage}
-                      <span class="sc-message" class:sc-error={policyMessage.startsWith('Error')}>{policyMessage}</span>
+                      <span class={['sc-message', { 'sc-error': policyMessage.startsWith('Error') }]}>{policyMessage}</span>
                     {/if}
                   </div>
                 </div>
@@ -3003,7 +3003,7 @@
                   </div>
                   <div class="tag-actions">
                     {#if aclMessage}
-                      <span class="sc-message" class:sc-error={aclMessage.startsWith('Error')}>{aclMessage}</span>
+                      <span class={['sc-message', { 'sc-error': aclMessage.startsWith('Error') }]}>{aclMessage}</span>
                     {/if}
                   </div>
                 </div>
