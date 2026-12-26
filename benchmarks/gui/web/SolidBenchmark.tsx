@@ -1,5 +1,5 @@
-import { For, createMemo, createSignal, onMount } from 'solid-js';
-import { render } from 'solid-js/web';
+import { For, createMemo, createSignal, flush, onSettled } from 'solid-js';
+import { render } from '@solidjs/web';
 import {
   BUFFER_ROWS,
   ROW_HEIGHT,
@@ -29,10 +29,12 @@ function Benchmark() {
   const visibleEntries = createMemo(() => entries().slice(startIndex(), endIndex()));
 
   function settleLayout() {
+    // Solid 2 batches setters until a microtask; flush so the DOM is current before layout.
+    flush();
     listContainer.getBoundingClientRect();
   }
 
-  onMount(() => {
+  onSettled(() => {
     setViewportHeight(listContainer.clientHeight);
     // Solid batches lifecycle updates. Measure in a new microtask so every setter
     // commits its DOM work before the following forced layout.
@@ -134,7 +136,7 @@ function Benchmark() {
             style={{ transform: `translateY(${startIndex() * ROW_HEIGHT}px)` }}
           >
             <For each={visibleEntries()}>{(entry) =>
-              <div class="row" classList={{ selected: entry.id < selectedCount() }}>
+              <div class={['row', { selected: entry.id < selectedCount() }]}>
                 <span>{entry.name}</span>
                 <span>{entry.isDirectory ? '--' : entry.size.toLocaleString()}</span>
                 <span>{entry.modified}</span>
